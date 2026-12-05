@@ -17,16 +17,36 @@ StyledListView {
     required property ScreenState screenState
 
     property string displayText
+    property string displayMode
 
-    readonly property string requestedState: stateForText(search.text)
-    readonly property string displayState: stateForText(displayText)
+    readonly property string requestedState: stateFor(search.text, screenState.launcherMode)
+    readonly property string displayState: stateFor(displayText, displayMode)
+    readonly property string pathMode: pathModeFor(displayText, displayMode)
 
     function syncDisplayText(): void {
-        if (screenState.launcher && requestedState === displayState)
+        if (screenState.launcher && requestedState === displayState) {
+            displayMode = screenState.launcherMode;
             displayText = search.text;
+        }
     }
 
-    function stateForText(text: string): string {
+    function pathModeFor(text: string, mode: string): string {
+        if (mode === "edit" || mode === "term")
+            return mode;
+
+        const prefix = GlobalConfig.launcher.actionPrefix;
+        if (text.startsWith(`${prefix}edit `))
+            return "edit";
+        if (text.startsWith(`${prefix}term `))
+            return "term";
+
+        return "";
+    }
+
+    function stateFor(text: string, mode: string): string {
+        if (pathModeFor(text, mode) !== "")
+            return "paths";
+
         const prefix = GlobalConfig.launcher.actionPrefix;
         if (text.startsWith(prefix)) {
             for (const action of ["calc", "scheme", "variant"])
@@ -39,8 +59,10 @@ StyledListView {
         return "apps";
     }
 
-    function resultsForText(text: string): var {
-        switch (stateForText(text)) {
+    function resultsFor(text: string, mode: string): var {
+        switch (stateFor(text, mode)) {
+        case "paths":
+            return PathPicker.query(text, pathModeFor(text, mode));
         case "actions":
             return Actions.query(text);
         case "calc":
@@ -55,7 +77,7 @@ StyledListView {
     }
 
     model: ScriptModel {
-        values: root.resultsForText(root.displayText)
+        values: root.resultsFor(root.displayText, root.displayMode)
         onValuesChanged: root.currentIndex = 0
     }
 
@@ -87,9 +109,16 @@ StyledListView {
     onStateChanged: {
         if (state === "scheme" || state === "variant")
             Schemes.reload();
+        else if (state === "paths")
+            PathPicker.reload(pathModeFor(search.text, screenState.launcherMode));
     }
 
-    Component.onCompleted: displayText = search.text
+    Component.onCompleted: {
+        displayMode = screenState.launcherMode;
+        displayText = search.text;
+        if (state === "paths")
+            PathPicker.reload(pathModeFor(search.text, screenState.launcherMode));
+    }
 
     states: [
         State {
@@ -97,6 +126,13 @@ StyledListView {
 
             PropertyChanges {
                 root.delegate: appItem
+            }
+        },
+        State {
+            name: "paths"
+
+            PropertyChanges {
+                root.delegate: pathItem
             }
         },
         State {
@@ -155,7 +191,10 @@ StyledListView {
                 value: null
             }
             ScriptAction {
-                script: root.displayText = root.search.text
+                script: {
+                    root.displayMode = root.screenState.launcherMode;
+                    root.displayText = root.search.text;
+                }
             }
             PropertyAction {
                 target: root
@@ -280,6 +319,14 @@ StyledListView {
     }
 
     Component {
+        id: pathItem
+
+        PathItem {
+            list: root
+        }
+    }
+
+    Component {
         id: variantItem
 
         VariantItem {
@@ -290,6 +337,8 @@ StyledListView {
     Connections {
         function onTextChanged() {
             root.syncDisplayText();
+            if (root.requestedState === "paths")
+                PathPicker.updateSearch(root.search.text, root.pathModeFor(root.search.text, root.screenState.launcherMode));
         }
 
         target: root.search
@@ -298,6 +347,14 @@ StyledListView {
     Connections {
         function onLauncherChanged() {
             root.syncDisplayText();
+            if (root.screenState.launcher && root.requestedState === "paths")
+                PathPicker.reload(root.pathModeFor(root.search.text, root.screenState.launcherMode));
+        }
+
+        function onLauncherModeChanged() {
+            root.syncDisplayText();
+            if (root.screenState.launcher && root.requestedState === "paths")
+                PathPicker.reload(root.pathModeFor(root.search.text, root.screenState.launcherMode));
         }
 
         target: root.screenState

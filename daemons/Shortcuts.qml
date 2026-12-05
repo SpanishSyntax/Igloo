@@ -13,6 +13,33 @@ Scope {
     property bool launcherInterrupted
     readonly property bool hasFullscreen: Hypr.focusedWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false
 
+    function normaliseLauncherMode(mode: string): string {
+        if (mode === "edit" || mode === "term")
+            return mode;
+        return "";
+    }
+
+    function openLauncherMode(mode: string): void {
+        if (root.hasFullscreen)
+            return;
+        const screenState = ShellState.forActive();
+        screenState.launcherMode = normaliseLauncherMode(mode);
+        screenState.launcher = true;
+    }
+
+    function toggleLauncherMode(mode: string): void {
+        if (root.hasFullscreen)
+            return;
+        const targetMode = normaliseLauncherMode(mode);
+        const screenState = ShellState.forActive();
+        if (screenState.launcher && screenState.launcherMode === targetMode) {
+            screenState.launcher = false;
+        } else {
+            screenState.launcherMode = targetMode;
+            screenState.launcher = true;
+        }
+    }
+
     // qmllint disable unresolved-type
     CustomShortcut {
         // qmllint enable unresolved-type
@@ -69,10 +96,32 @@ Scope {
         onReleased: {
             if (!root.launcherInterrupted && !root.hasFullscreen) {
                 const screenState = ShellState.forActive();
-                screenState.launcher = !screenState.launcher;
+                if (screenState.launcher && screenState.launcherMode !== "") {
+                    screenState.launcherMode = "";
+                } else {
+                    if (!screenState.launcher)
+                        screenState.launcherMode = "";
+                    screenState.launcher = !screenState.launcher;
+                }
             }
             root.launcherInterrupted = false;
         }
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "launcherEdit"
+        description: "Toggle launcher in editor path picker mode"
+        onPressed: root.toggleLauncherMode("edit")
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "launcherTerm"
+        description: "Toggle launcher in terminal path picker mode"
+        onPressed: root.toggleLauncherMode("term")
     }
 
     // qmllint disable unresolved-type
@@ -115,6 +164,8 @@ Scope {
                 if (root.hasFullscreen && ["launcher", "session", "dashboard"].includes(drawer))
                     return;
                 const screenState = ShellState.forActive();
+                if (drawer === "launcher" && !screenState.launcher)
+                    screenState.launcherMode = "";
                 screenState[drawer] = !screenState[drawer];
             } else {
                 console.warn(lc, `Drawer "${drawer}" does not exist`);
@@ -134,6 +185,23 @@ Scope {
         }
 
         target: "drawers"
+    }
+
+    IpcHandler {
+        function open(mode: string): void {
+            root.openLauncherMode(mode);
+        }
+
+        function toggle(mode: string): void {
+            root.toggleLauncherMode(mode);
+        }
+
+        function close(): void {
+            const screenState = ShellState.forActive();
+            screenState.launcher = false;
+        }
+
+        target: "launcher"
     }
 
     IpcHandler {
