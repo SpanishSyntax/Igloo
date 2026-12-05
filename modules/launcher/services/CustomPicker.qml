@@ -92,10 +92,7 @@ Singleton {
 
         const hasPlaceholder = template.includes("{value}") || template.includes("{title}") || template.includes("{subtitle}");
         if (hasPlaceholder) {
-            const expanded = template
-                .split("{value}").join(shellQuote(value))
-                .split("{title}").join(shellQuote(title))
-                .split("{subtitle}").join(shellQuote(subtitle));
+            const expanded = template.split("{value}").join(shellQuote(value)).split("{title}").join(shellQuote(title)).split("{subtitle}").join(shellQuote(subtitle));
             Quickshell.execDetached(["bash", "-c", expanded]);
         } else {
             Quickshell.execDetached(["bash", "-c", template, "--", value, title, subtitle]);
