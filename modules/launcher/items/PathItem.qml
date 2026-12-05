@@ -18,7 +18,7 @@ Item {
     StateLayer {
         radius: Tokens.rounding.large
         onClicked: {
-            PathPicker.open(root.modelData, root.list.pathMode);
+            PathPicker.open(root.modelData, root.list.pathMode, root.list.displaySpec, false);
             root.list.screenState.launcher = false;
         }
     }

@@ -13,13 +13,19 @@ Singleton {
     property int revision: 0
     property var zoxideEntries: []
     property var baseEntries: []
+    property var specFileEntries: []
     property var fdEntries: []
     property string activeFdKey: ""
     property string pendingFdQuery: ""
     property string pendingFdFilter: "all"
+    property var pendingFdExts: []
     property double lastBaseRefresh: 0
 
     readonly property var defaultExcludes: [".git", "node_modules", ".cache", ".local", ".cargo", ".npm", ".mozilla", ".nix-profile", "target", "result", ".venv", "__pycache__", ".direnv", ".devenv", ".stversions"]
+
+    function shellQuote(str: string): string {
+        return "'" + String(str).replace(/'/g, "'\\''") + "'";
+    }
 
     function stripPrefix(rawSearch: string): string {
         const prefix = GlobalConfig.launcher.actionPrefix;
@@ -30,12 +36,43 @@ Singleton {
         return rawSearch;
     }
 
-    function parseSearch(rawSearch: string, mode: string): var {
+    function parseFilterSpec(mode: string, spec: var): var {
+        if (mode === "term")
+            return {
+                filter: "dirs",
+                exts: []
+            };
+
+        if (mode === "pick" && spec && spec.filter) {
+            const raw = String(spec.filter).trim();
+            if (raw.startsWith("ext:")) {
+                const exts = raw.slice(4).split(",").map(e => e.trim().replace(/^\./, "")).filter(e => /^[A-Za-z0-9_+-]+$/.test(e));
+                return {
+                    filter: "files",
+                    exts
+                };
+            }
+            if (raw === "dirs" || raw === "files" || raw === "all")
+                return {
+                    filter: raw,
+                    exts: []
+                };
+        }
+
+        return {
+            filter: "all",
+            exts: []
+        };
+    }
+
+    function parseSearch(rawSearch: string, mode: string, spec: var): var {
         let text = stripPrefix(rawSearch).trim();
-        let filter = mode === "term" ? "dirs" : "all";
+        const baseSpec = parseFilterSpec(mode, spec);
+        let filter = baseSpec.filter;
+        const exts = baseSpec.exts;
         const sp = GlobalConfig.launcher.specialPrefix;
 
-        if (mode !== "term") {
+        if (filter === "all") {
             if (text.startsWith(`${sp}f `)) {
                 filter = "files";
                 text = text.slice(`${sp}f `.length).trim();
@@ -47,7 +84,8 @@ Singleton {
 
         return {
             query: text,
-            filter
+            filter,
+            exts
         };
     }
 
@@ -142,8 +180,15 @@ Singleton {
         return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     }
 
-    function buildFdScript(pattern: string, filter: string, searchRoot: string): string {
+    function extFlagsFor(exts: var): string {
+        if (!exts || exts.length === 0)
+            return "";
+        return exts.map(e => `-e '${e}'`).join(" ");
+    }
+
+    function buildFdScript(filter: string, exts: var): string {
         const excludes = defaultExcludes.map(e => `--exclude '${e}'`).join(" ");
+        const extFlags = extFlagsFor(exts);
         let typeFlags = "";
         if (filter === "dirs")
             typeFlags = "--type d";
@@ -153,7 +198,7 @@ Singleton {
             typeFlags = "--type d --type f";
 
         return `
-            args=(--hidden --ignore-case --full-path --max-depth 6 --max-results 45 --color never ${typeFlags} ${excludes})
+            args=(--hidden --ignore-case --full-path --max-depth 6 --max-results 45 --color never ${typeFlags} ${extFlags} ${excludes})
             if [ -f "$HOME/.config/frost/global_ignores" ]; then
                 args+=(--ignore-file "$HOME/.config/frost/global_ignores")
             fi
@@ -168,27 +213,45 @@ Singleton {
         `;
     }
 
-    function reload(mode: string): void {
+    function reload(mode: string, spec: var): void {
         fdDebounce.stop();
         if (fdProc.running)
             fdProc.running = false;
+        if (specFilesProc.running)
+            specFilesProc.running = false;
         fdEntries = [];
+        specFileEntries = [];
         activeFdKey = "";
 
-        if (!zoxideProc.running)
-            zoxideProc.running = true;
+        const filterSpec = parseFilterSpec(mode, spec);
+        if (filterSpec.filter === "files") {
+            const excludes = defaultExcludes.map(e => `--exclude '${e}'`).join(" ");
+            const extFlags = extFlagsFor(filterSpec.exts);
+            specFilesProc.command = ["bash", "-c", `
+                args=(--hidden --max-depth 5 --type f --max-results 50 --color never ${extFlags} ${excludes})
+                if [ -f "$HOME/.config/frost/global_ignores" ]; then
+                    args+=(--ignore-file "$HOME/.config/frost/global_ignores")
+                fi
+                fd "\${args[@]}" . "$HOME" 2>/dev/null
+            `];
+            specFilesProc.running = true;
+        } else {
+            if (!zoxideProc.running)
+                zoxideProc.running = true;
 
-        const now = Date.now();
-        if (!baseDirsProc.running && (baseEntries.length === 0 || now - lastBaseRefresh > 30000))
-            baseDirsProc.running = true;
+            const now = Date.now();
+            if (!baseDirsProc.running && (baseEntries.length === 0 || now - lastBaseRefresh > 30000))
+                baseDirsProc.running = true;
+        }
 
         revision++;
     }
 
-    function updateSearch(rawSearch: string, mode: string): void {
-        const parsed = parseSearch(rawSearch, mode);
+    function updateSearch(rawSearch: string, mode: string, spec: var): void {
+        const parsed = parseSearch(rawSearch, mode, spec);
         const q = parsed.query;
         const filter = parsed.filter;
+        const exts = parsed.exts;
 
         if (q.length < 2) {
             fdDebounce.stop();
@@ -202,26 +265,34 @@ Singleton {
             return;
         }
 
-        const key = `${filter}:${q}`;
+        const key = `${filter}:${exts.join(",")}:${q}`;
         if (key === activeFdKey)
             return;
 
         pendingFdQuery = q;
         pendingFdFilter = filter;
+        pendingFdExts = exts;
         fdDebounce.restart();
     }
 
-    function query(rawSearch: string, mode: string): var {
+    function query(rawSearch: string, mode: string, spec: var): var {
         void revision;
 
-        const parsed = parseSearch(rawSearch, mode);
+        const parsed = parseSearch(rawSearch, mode, spec);
         const q = parsed.query;
         const filter = parsed.filter;
 
         const seen = {};
         const pool = [];
 
-        if (filter !== "files") {
+        if (filter === "files") {
+            for (const entry of specFileEntries) {
+                if (!seen[entry.path]) {
+                    seen[entry.path] = true;
+                    pool.push(entry);
+                }
+            }
+        } else {
             for (const entry of zoxideEntries) {
                 if (!seen[entry.path]) {
                     seen[entry.path] = true;
@@ -266,10 +337,45 @@ Singleton {
         return results.map(r => r.obj);
     }
 
-    function open(entry: var, mode: string): void {
+    function runTemplate(template: string, entry: var): void {
+        if (!template || !entry || !entry.path)
+            return;
+
+        const targetPath = entry.path;
+        const targetDir = entry.isDir ? targetPath : parentDir(targetPath);
+        const name = entry.name || "";
+
+        Quickshell.execDetached(["zoxide", "add", targetDir]);
+
+        const hasPlaceholder = template.includes("{path}") || template.includes("{dir}") || template.includes("{name}");
+        if (hasPlaceholder) {
+            const expanded = template
+                .replaceAll("{path}", shellQuote(targetPath))
+                .replaceAll("{dir}", shellQuote(targetDir))
+                .replaceAll("{name}", shellQuote(name));
+            Quickshell.execDetached({
+                command: ["bash", "-c", expanded],
+                workingDirectory: targetDir
+            });
+        } else {
+            Quickshell.execDetached({
+                command: ["bash", "-c", template, "--", targetPath, targetDir, name],
+                workingDirectory: targetDir
+            });
+        }
+    }
+
+    function open(entry: var, mode: string, spec: var, alternate: bool): void {
         if (!entry || !entry.path)
             return;
 
+        if (mode === "pick" && spec) {
+            const cmd = alternate ? (spec.altCommand || spec.command) : spec.command;
+            runTemplate(cmd, entry);
+            return;
+        }
+
+        const effectiveMode = alternate ? (mode === "edit" ? "term" : "edit") : mode;
         const targetPath = entry.path;
         const isDir = entry.isDir;
         const targetDir = isDir ? targetPath : parentDir(targetPath);
@@ -279,7 +385,7 @@ Singleton {
 
         Quickshell.execDetached(["zoxide", "add", targetDir]);
 
-        if (mode === "term") {
+        if (effectiveMode === "term") {
             Quickshell.execDetached({
                 command: terminal,
                 workingDirectory: targetDir
@@ -293,15 +399,15 @@ Singleton {
         }
     }
 
-    function openLiteral(rawSearch: string, mode: string): bool {
-        const parsed = parseSearch(rawSearch, mode);
+    function openLiteral(rawSearch: string, mode: string, spec: var, alternate: bool): bool {
+        const parsed = parseSearch(rawSearch, mode, spec);
         const text = parsed.query;
         if (!text.startsWith("/") && !text.startsWith("~/"))
             return false;
 
         const expanded = text.startsWith("~/") ? `${Paths.home}/${text.slice(2)}` : text;
         const isDir = text.endsWith("/");
-        open(makeEntry(expanded, isDir, false, 999), mode);
+        open(makeEntry(expanded, isDir, false, 999), mode, spec, alternate);
         return true;
     }
 
@@ -312,10 +418,11 @@ Singleton {
         onTriggered: {
             const q = root.pendingFdQuery;
             const filter = root.pendingFdFilter;
+            const exts = root.pendingFdExts;
             if (q.length < 2)
                 return;
 
-            root.activeFdKey = `${filter}:${q}`;
+            root.activeFdKey = `${filter}:${exts.join(",")}:${q}`;
 
             let searchRoot = Paths.home;
             let patternInput = q;
@@ -333,7 +440,7 @@ Singleton {
 
             if (fdProc.running)
                 fdProc.running = false;
-            fdProc.command = ["bash", "-c", root.buildFdScript(regex, filter, searchRoot), "--", regex, searchRoot];
+            fdProc.command = ["bash", "-c", root.buildFdScript(filter, exts), "--", regex, searchRoot];
             fdProc.running = true;
         }
     }
@@ -371,6 +478,23 @@ Singleton {
                 });
                 root.baseEntries = lines.map(p => root.makeEntry(p, true, false, 999));
                 root.lastBaseRefresh = Date.now();
+                root.revision++;
+            }
+        }
+    }
+
+    Process {
+        id: specFilesProc
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = text.trim().split("\n").filter(l => l.length > 0);
+                lines.sort((a, b) => {
+                    const da = a.split("/").length;
+                    const db = b.split("/").length;
+                    return da !== db ? da - db : a.localeCompare(b);
+                });
+                root.specFileEntries = lines.map(p => root.makeEntry(p, false, false, 999));
                 root.revision++;
             }
         }

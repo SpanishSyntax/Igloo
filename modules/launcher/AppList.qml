@@ -18,6 +18,7 @@ StyledListView {
 
     property string displayText
     property string displayMode
+    property var displaySpec: null
 
     readonly property string requestedState: stateFor(search.text, screenState.launcherMode)
     readonly property string displayState: stateFor(displayText, displayMode)
@@ -25,13 +26,14 @@ StyledListView {
 
     function syncDisplayText(): void {
         if (screenState.launcher && requestedState === displayState) {
+            displaySpec = screenState.launcherSpec;
             displayMode = screenState.launcherMode;
             displayText = search.text;
         }
     }
 
     function pathModeFor(text: string, mode: string): string {
-        if (mode === "edit" || mode === "term")
+        if (mode === "edit" || mode === "term" || mode === "pick")
             return mode;
 
         const prefix = GlobalConfig.launcher.actionPrefix;
@@ -44,6 +46,9 @@ StyledListView {
     }
 
     function stateFor(text: string, mode: string): string {
+        if (mode === "custom")
+            return "custom";
+
         if (pathModeFor(text, mode) !== "")
             return "paths";
 
@@ -59,10 +64,12 @@ StyledListView {
         return "apps";
     }
 
-    function resultsFor(text: string, mode: string): var {
+    function resultsFor(text: string, mode: string, spec: var): var {
         switch (stateFor(text, mode)) {
+        case "custom":
+            return CustomPicker.query();
         case "paths":
-            return PathPicker.query(text, pathModeFor(text, mode));
+            return PathPicker.query(text, pathModeFor(text, mode), spec);
         case "actions":
             return Actions.query(text);
         case "calc":
@@ -77,7 +84,7 @@ StyledListView {
     }
 
     model: ScriptModel {
-        values: root.resultsFor(root.displayText, root.displayMode)
+        values: root.resultsFor(root.displayText, root.displayMode, root.displaySpec)
         onValuesChanged: root.currentIndex = 0
     }
 
@@ -110,14 +117,19 @@ StyledListView {
         if (state === "scheme" || state === "variant")
             Schemes.reload();
         else if (state === "paths")
-            PathPicker.reload(pathModeFor(search.text, screenState.launcherMode));
+            PathPicker.reload(pathModeFor(search.text, screenState.launcherMode), screenState.launcherSpec);
+        else if (state === "custom")
+            CustomPicker.reload(screenState.launcherSpec);
     }
 
     Component.onCompleted: {
+        displaySpec = screenState.launcherSpec;
         displayMode = screenState.launcherMode;
         displayText = search.text;
         if (state === "paths")
-            PathPicker.reload(pathModeFor(search.text, screenState.launcherMode));
+            PathPicker.reload(pathModeFor(search.text, screenState.launcherMode), screenState.launcherSpec);
+        else if (state === "custom")
+            CustomPicker.reload(screenState.launcherSpec);
     }
 
     states: [
@@ -133,6 +145,13 @@ StyledListView {
 
             PropertyChanges {
                 root.delegate: pathItem
+            }
+        },
+        State {
+            name: "custom"
+
+            PropertyChanges {
+                root.delegate: customItem
             }
         },
         State {
@@ -192,6 +211,7 @@ StyledListView {
             }
             ScriptAction {
                 script: {
+                    root.displaySpec = root.screenState.launcherSpec;
                     root.displayMode = root.screenState.launcherMode;
                     root.displayText = root.search.text;
                 }
@@ -327,6 +347,14 @@ StyledListView {
     }
 
     Component {
+        id: customItem
+
+        CustomItem {
+            list: root
+        }
+    }
+
+    Component {
         id: variantItem
 
         VariantItem {
@@ -338,7 +366,9 @@ StyledListView {
         function onTextChanged() {
             root.syncDisplayText();
             if (root.requestedState === "paths")
-                PathPicker.updateSearch(root.search.text, root.pathModeFor(root.search.text, root.screenState.launcherMode));
+                PathPicker.updateSearch(root.search.text, root.pathModeFor(root.search.text, root.screenState.launcherMode), root.screenState.launcherSpec);
+            else if (root.requestedState === "custom")
+                CustomPicker.updateSearch(root.search.text, root.screenState.launcherSpec);
         }
 
         target: root.search
@@ -348,13 +378,25 @@ StyledListView {
         function onLauncherChanged() {
             root.syncDisplayText();
             if (root.screenState.launcher && root.requestedState === "paths")
-                PathPicker.reload(root.pathModeFor(root.search.text, root.screenState.launcherMode));
+                PathPicker.reload(root.pathModeFor(root.search.text, root.screenState.launcherMode), root.screenState.launcherSpec);
+            else if (root.screenState.launcher && root.requestedState === "custom")
+                CustomPicker.reload(root.screenState.launcherSpec);
         }
 
         function onLauncherModeChanged() {
             root.syncDisplayText();
             if (root.screenState.launcher && root.requestedState === "paths")
-                PathPicker.reload(root.pathModeFor(root.search.text, root.screenState.launcherMode));
+                PathPicker.reload(root.pathModeFor(root.search.text, root.screenState.launcherMode), root.screenState.launcherSpec);
+            else if (root.screenState.launcher && root.requestedState === "custom")
+                CustomPicker.reload(root.screenState.launcherSpec);
+        }
+
+        function onLauncherSpecChanged() {
+            root.syncDisplayText();
+            if (root.screenState.launcher && root.requestedState === "paths")
+                PathPicker.reload(root.pathModeFor(root.search.text, root.screenState.launcherMode), root.screenState.launcherSpec);
+            else if (root.screenState.launcher && root.requestedState === "custom")
+                CustomPicker.reload(root.screenState.launcherSpec);
         }
 
         target: root.screenState

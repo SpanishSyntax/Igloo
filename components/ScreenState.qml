@@ -14,6 +14,7 @@ PersistentProperties {
 
     // Launcher state
     property string launcherMode: ""
+    property var launcherSpec: null
 
     // Dashboard state
     property int dashboardTab

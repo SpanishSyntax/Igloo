@@ -39,7 +39,7 @@ Item {
 
     Component.onCompleted: Qt.callLater(() => {
         void Apps;
-        PathPicker.reload("edit");
+        PathPicker.reload("edit", null);
     }) // Load apps and path index on init
 
     Behavior on offsetScale {

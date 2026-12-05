@@ -23,6 +23,7 @@ Scope {
         if (root.hasFullscreen)
             return;
         const screenState = ShellState.forActive();
+        screenState.launcherSpec = null;
         screenState.launcherMode = normaliseLauncherMode(mode);
         screenState.launcher = true;
     }
@@ -35,7 +36,21 @@ Scope {
         if (screenState.launcher && screenState.launcherMode === targetMode) {
             screenState.launcher = false;
         } else {
+            screenState.launcherSpec = null;
             screenState.launcherMode = targetMode;
+            screenState.launcher = true;
+        }
+    }
+
+    function toggleLauncherSpec(mode: string, spec: var): void {
+        if (root.hasFullscreen)
+            return;
+        const screenState = ShellState.forActive();
+        if (screenState.launcher && screenState.launcherMode === mode && screenState.launcherSpec?.id === spec.id) {
+            screenState.launcher = false;
+        } else {
+            screenState.launcherSpec = spec;
+            screenState.launcherMode = mode;
             screenState.launcher = true;
         }
     }
@@ -97,10 +112,13 @@ Scope {
             if (!root.launcherInterrupted && !root.hasFullscreen) {
                 const screenState = ShellState.forActive();
                 if (screenState.launcher && screenState.launcherMode !== "") {
+                    screenState.launcherSpec = null;
                     screenState.launcherMode = "";
                 } else {
-                    if (!screenState.launcher)
+                    if (!screenState.launcher) {
+                        screenState.launcherSpec = null;
                         screenState.launcherMode = "";
+                    }
                     screenState.launcher = !screenState.launcher;
                 }
             }
@@ -164,8 +182,10 @@ Scope {
                 if (root.hasFullscreen && ["launcher", "session", "dashboard"].includes(drawer))
                     return;
                 const screenState = ShellState.forActive();
-                if (drawer === "launcher" && !screenState.launcher)
+                if (drawer === "launcher" && !screenState.launcher) {
+                    screenState.launcherSpec = null;
                     screenState.launcherMode = "";
+                }
                 screenState[drawer] = !screenState[drawer];
             } else {
                 console.warn(lc, `Drawer "${drawer}" does not exist`);
@@ -194,6 +214,29 @@ Scope {
 
         function toggle(mode: string): void {
             root.toggleLauncherMode(mode);
+        }
+
+        function pick(filter: string, placeholder: string, icon: string, command: string, altCommand: string): void {
+            root.toggleLauncherSpec("pick", {
+                id: `pick:${filter}:${placeholder}:${command}:${altCommand}`,
+                filter: filter || "all",
+                placeholder: placeholder || "Select path...",
+                icon: icon || "folder_open",
+                command,
+                altCommand
+            });
+        }
+
+        function custom(placeholder: string, icon: string, minChars: int, queryCmd: string, acceptCmd: string, altCmd: string): void {
+            root.toggleLauncherSpec("custom", {
+                id: `custom:${placeholder}:${queryCmd}:${acceptCmd}`,
+                placeholder: placeholder || "Search...",
+                icon: icon || "manage_search",
+                minChars: Math.max(0, minChars),
+                queryCmd,
+                acceptCmd,
+                altCmd
+            });
         }
 
         function close(): void {
