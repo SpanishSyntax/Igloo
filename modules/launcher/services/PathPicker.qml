@@ -380,8 +380,9 @@ Singleton {
         const isDir = entry.isDir;
         const targetDir = isDir ? targetPath : parentDir(targetPath);
         const configuredTerm = GlobalConfig.general.apps.terminal;
-        const terminal = configuredTerm && configuredTerm.length > 0 ? [...configuredTerm] : ["kitty"];
-        const editor = Quickshell.env("EDITOR") || "nvim";
+        const envTerm = Quickshell.env("TERMINAL");
+        const terminal = configuredTerm && configuredTerm.length > 0 ? [...configuredTerm] : (envTerm ? [envTerm] : ["foot"]);
+        const editor = Quickshell.env("EDITOR") || Quickshell.env("VISUAL") || "vi";
 
         Quickshell.execDetached(["zoxide", "add", targetDir]);
 
@@ -391,9 +392,10 @@ Singleton {
                 workingDirectory: targetDir
             });
         } else {
-            const cmd = isDir ? [...terminal, "-e", editor] : [...terminal, "-e", editor, targetPath];
+            const fallbackCmd = isDir ? [...terminal, "-e", editor] : [...terminal, "-e", editor, targetPath];
+            const fallbackQuoted = fallbackCmd.map(arg => shellQuote(arg)).join(" ");
             Quickshell.execDetached({
-                command: cmd,
+                command: ["bash", "-c", `ed=$(xdg-mime query default text/plain 2>/dev/null); if [ -n "$ed" ]; then exec gtk-launch "$ed" "$1"; else exec ${fallbackQuoted}; fi`, "--", targetPath],
                 workingDirectory: targetDir
             });
         }

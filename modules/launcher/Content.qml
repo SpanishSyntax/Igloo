@@ -121,9 +121,9 @@ Item {
             if (root.isCustomMode || root.pathMode === "pick")
                 return root.screenState.launcherSpec?.placeholder || Tr.tr("Search...");
             if (root.pathMode === "edit")
-                return Tr.tr("Open dir or file in Neovim (Shift+Enter: terminal)");
+                return Tr.tr("Open dir or file in editor (Shift+Enter: terminal)");
             if (root.pathMode === "term")
-                return Tr.tr("Open terminal in directory (Shift+Enter: Neovim)");
+                return Tr.tr("Open terminal in directory (Shift+Enter: editor)");
             return Tr.tr("Type \"%1\" for commands").arg(GlobalConfig.launcher.actionPrefix);
         }
 
