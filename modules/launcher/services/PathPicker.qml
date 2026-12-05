@@ -350,9 +350,9 @@ Singleton {
         const hasPlaceholder = template.includes("{path}") || template.includes("{dir}") || template.includes("{name}");
         if (hasPlaceholder) {
             const expanded = template
-                .replaceAll("{path}", shellQuote(targetPath))
-                .replaceAll("{dir}", shellQuote(targetDir))
-                .replaceAll("{name}", shellQuote(name));
+                .split("{path}").join(shellQuote(targetPath))
+                .split("{dir}").join(shellQuote(targetDir))
+                .split("{name}").join(shellQuote(name));
             Quickshell.execDetached({
                 command: ["bash", "-c", expanded],
                 workingDirectory: targetDir

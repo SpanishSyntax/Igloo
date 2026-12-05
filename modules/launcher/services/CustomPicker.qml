@@ -21,7 +21,7 @@ Singleton {
         if (!activeSpec || !activeSpec.queryCmd)
             return;
 
-        const cmd = activeSpec.queryCmd.includes("{query}") ? activeSpec.queryCmd.replaceAll("{query}", shellQuote(q)) : activeSpec.queryCmd;
+        const cmd = activeSpec.queryCmd.includes("{query}") ? activeSpec.queryCmd.split("{query}").join(shellQuote(q)) : activeSpec.queryCmd;
 
         if (queryProc.running)
             queryProc.running = false;
@@ -93,9 +93,9 @@ Singleton {
         const hasPlaceholder = template.includes("{value}") || template.includes("{title}") || template.includes("{subtitle}");
         if (hasPlaceholder) {
             const expanded = template
-                .replaceAll("{value}", shellQuote(value))
-                .replaceAll("{title}", shellQuote(title))
-                .replaceAll("{subtitle}", shellQuote(subtitle));
+                .split("{value}").join(shellQuote(value))
+                .split("{title}").join(shellQuote(title))
+                .split("{subtitle}").join(shellQuote(subtitle));
             Quickshell.execDetached(["bash", "-c", expanded]);
         } else {
             Quickshell.execDetached(["bash", "-c", template, "--", value, title, subtitle]);
