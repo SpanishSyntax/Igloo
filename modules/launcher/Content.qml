@@ -56,6 +56,8 @@ Item {
                     Wallpapers.previewColourLock = true;
                 Wallpapers.setWallpaper(currentItem.modelData.path);
                 root.screenState.launcher = false;
+            } else if (currentItem.modelData?.pluginLauncher) {
+                currentItem.activate();
             } else if (search.text.startsWith(GlobalConfig.launcher.actionPrefix)) {
                 if (search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}calc `))
                     currentItem.onClicked();
@@ -163,12 +165,24 @@ Item {
             }
         }
 
-        Component.onCompleted: forceActiveFocus()
+        Component.onCompleted: {
+            if (ShellState.launcherInitialSearch) {
+                text = ShellState.launcherInitialSearch;
+                ShellState.launcherInitialSearch = "";
+            }
+            forceActiveFocus();
+        }
 
         Connections {
             function onLauncherChanged(): void {
-                if (!root.screenState.launcher)
+                if (root.screenState.launcher) {
+                    if (ShellState.launcherInitialSearch) {
+                        search.text = ShellState.launcherInitialSearch;
+                        ShellState.launcherInitialSearch = "";
+                    }
+                } else {
                     search.text = "";
+                }
             }
 
             function onLauncherModeChanged(): void {

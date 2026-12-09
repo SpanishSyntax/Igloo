@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import Caelestia.Components
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Plugins
 import qs.components
 import qs.components.controls
 import qs.components.widgets
@@ -15,6 +16,18 @@ PageBase {
     id: root
 
     title: Tr.tr("Wallpaper & style")
+
+    // Page extensions that declare a `subpage` become a button in the row below and open the
+    // matching PluginSubPage registered for this page.
+    readonly property var subpageExtensions: {
+        const entries = Array.from(Plugins.entryPoints(EntryPointType.PageExtension));
+        return entries
+            .filter(entry => (entry.properties.page ?? "") === "wallpaper" && (entry.properties.subpage ?? "") !== "")
+            .sort((a, b) => (a.properties.order ?? 0) - (b.properties.order ?? 0));
+    }
+
+    // Number of PluginSubPage slots registered for this page in PageCompRegistry. Keep both in sync.
+    readonly property int maxSubPages: 4
 
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -109,6 +122,27 @@ PageBase {
                 verticalPadding: Tokens.padding.medium
                 onClicked: root.nState.openSubPage(3) // Colours page
             }
+
+            // Sub-pages that asked for their button on the Wallpapers sub-page are listed there
+            Repeater {
+                model: root.subpageExtensions.slice(0, root.maxSubPages)
+
+                IconTextButton {
+                    required property var modelData
+                    required property int index
+
+                    visible: (modelData.properties.subpageButton ?? "") !== "wallpapers"
+                    icon: modelData.properties.subpageIcon ?? "extension"
+                    text: modelData.properties.subpageTitle ?? ""
+                    font: Tokens.font.body.large
+                    isRound: true
+                    shapeMorph: true
+                    type: IconTextButton.Tonal
+                    horizontalPadding: Tokens.padding.extraLarge
+                    verticalPadding: Tokens.padding.medium
+                    onClicked: root.nState.openSubPage(4 + index) // Plugin sub-page slot index
+                }
+            }
         }
 
         ToggleRow {
@@ -116,6 +150,11 @@ PageBase {
             text: Tr.tr("Display wallpaper")
             checked: Config.background.wallpaperEnabled
             onToggled: GlobalConfig.background.wallpaperEnabled = checked
+        }
+
+        PluginPageExtensions {
+            Layout.fillWidth: true
+            page: "wallpaper"
         }
 
         ToggleRow {

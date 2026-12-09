@@ -7,6 +7,7 @@ import Caelestia.Config
 import qs.components
 import qs.modules.sidebar as Sidebar
 import qs.modules.bar.popouts as BarPopouts
+import qs.services
 
 Item {
     id: root
@@ -24,8 +25,11 @@ Item {
 
         reloadableId: "utilities"
     }
+    // Plugins may keep the utilities panel closed while the sidebar is open (MiDnight behaviour);
+    // the default keeps the stock caelestia pairing.
+    readonly property bool openWithSidebar: Hooks.value("utilities.openWithSidebar", true)
     readonly property bool showUtils: screenState.utilities && Config.utilities.enabled && !(screenState.session && Config.session.enabled)
-    readonly property bool shouldBeActive: screenState.sidebar || showUtils
+    readonly property bool shouldBeActive: (root.openWithSidebar && screenState.sidebar) || showUtils
     readonly property real totalPadding: content.anchors.margins + CUtils.clamp(content.anchors.margins - Config.border.thickness, 0, content.anchors.margins)
     readonly property real nonAnimHeight: ((content.item as Content)?.nonAnimHeight ?? 0) + totalPadding
     property real offsetScale: shouldBeActive ? 0 : 1
@@ -33,7 +37,8 @@ Item {
     property real sidebarLerp
 
     visible: offsetScale < 1
-    anchors.bottomMargin: (-implicitHeight - 5) * offsetScale
+    anchors.bottomMargin: Hooks.barPosition(Config) === "bottom" ? 0 : (-implicitHeight - 5) * offsetScale
+    anchors.topMargin: Hooks.barPosition(Config) === "bottom" ? (-implicitHeight - 5) * offsetScale : 0
     implicitHeight: content.implicitHeight + totalPadding
     implicitWidth: {
         const a = sidebar.width * (1 - sidebar.offsetScale) * horizontalStretch;

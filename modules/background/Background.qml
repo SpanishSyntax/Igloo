@@ -19,8 +19,14 @@ Variants {
         screen: modelData
         name: "background"
         WlrLayershell.exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.layer: contentItem.Config.background.wallpaperEnabled ? WlrLayer.Background : WlrLayer.Bottom
-        color: contentItem.Config.background.wallpaperEnabled ? "black" : "transparent"
+
+        // With an external provider (e.g. Wallpaper Engine) the shell must not paint a background:
+        // move the (transparent) window above the provider's background surface and keep the clock
+        // and visualiser in front. Same pattern as disabling the wallpaper.
+        readonly property bool nativeWallpaper: contentItem.Config.background.wallpaperEnabled && !Wallpapers.externalActive
+
+        WlrLayershell.layer: win.nativeWallpaper ? WlrLayer.Background : WlrLayer.Bottom
+        color: win.nativeWallpaper ? "black" : "transparent"
         surfaceFormat.opaque: false
 
         anchors.top: true
@@ -46,6 +52,7 @@ Variants {
 
                 anchors.fill: parent
                 active: Config.background.wallpaperEnabled
+                opacity: Wallpapers.externalActive ? 0 : 1
 
                 sourceComponent: Wallpaper {}
             }
@@ -63,8 +70,15 @@ Variants {
             asynchronous: true
             active: Config.background.desktopClock.enabled
 
-            anchors.margins: Tokens.padding.extraLargeIncreased
-            anchors.leftMargin: Tokens.padding.extraLargeIncreased + Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.small, Config.border.thickness)
+            anchors.margins: clockBaseMargin
+            anchors.leftMargin: clockBarPosition === "left" ? clockBaseMargin + clockBarZone : clockBaseMargin
+            anchors.rightMargin: clockBarPosition === "right" ? clockBaseMargin + clockBarZone : clockBaseMargin
+            anchors.topMargin: clockBarPosition === "top" ? clockBaseMargin + clockBarZone : clockBaseMargin
+            anchors.bottomMargin: clockBarPosition === "bottom" ? clockBaseMargin + clockBarZone : clockBaseMargin
+
+            readonly property real clockBaseMargin: Tokens.padding.extraLargeIncreased
+            readonly property string clockBarPosition: Hooks.barPosition(Config)
+            readonly property int clockBarZone: ShellState.componentsFor(win.modelData)?.bar?.exclusiveZone ?? (Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.small, Config.border.thickness))
 
             state: Config.background.desktopClock.position
             states: [

@@ -1,0 +1,28 @@
+{
+    "name": "autogamemode",
+    "displayName": "Auto Game Mode",
+    "author": "deeadly137",
+    "version": "0.1.1",
+    "api": 1,
+    "icon": "sports_esports",
+    "description": "Turns game mode on while a game window is open and forces windows opaque while it is on.",
+    "banner": "banner.webp",
+    "license": "GPL-3.0-only",
+    "homepage": "https://github.com/deeadly137/caelestia-plugins/tree/main/plugins/plugin-auto-gamemode",
+    "permissions": [
+        "hyprland"
+    ],
+    "categories": ["gaming", "system"],
+    "tags": [
+        "midnight",
+        "gaming",
+        "hyprland"
+    ],
+    "settings": "settings.qml",
+    "entryPoints": [
+        {
+            "type": "custom",
+            "source": "AutoGameMode.qml"
+        }
+    ]
+}

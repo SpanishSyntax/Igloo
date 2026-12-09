@@ -3,7 +3,9 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Caelestia
 import Caelestia.Config
+import Caelestia.Plugins
 import qs.components
 import qs.services
 import qs.utils
@@ -16,6 +18,7 @@ StyledRect {
     readonly property alias items: iconColumn
 
     readonly property int spacing: Tokens.spacing.medium / 2
+    readonly property bool isHorizontal: Hooks.barPosition(Config) === "top" || Hooks.barPosition(Config) === "bottom"
 
     // Index of the first/last entry that isn't collapsed, for edge margin gating
     readonly property int firstPresent: {
@@ -44,24 +47,50 @@ StyledRect {
     radius: Tokens.rounding.full
 
     clip: true
-    implicitWidth: Tokens.sizes.bar.innerWidth
-    implicitHeight: iconColumn.implicitHeight + Tokens.padding.medium * 2
+    implicitWidth: isHorizontal ? (iconColumn.implicitWidth + Tokens.padding.medium * 2) : Tokens.sizes.bar.innerWidth
+    implicitHeight: isHorizontal ? Tokens.sizes.bar.innerWidth : (iconColumn.implicitHeight + Tokens.padding.medium * 2)
 
-    ColumnLayout {
+    GridLayout {
         id: iconColumn
 
         anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: Tokens.padding.medium
+        anchors.right: isHorizontal ? undefined : parent.right
+        anchors.bottom: isHorizontal ? undefined : parent.bottom
+        anchors.verticalCenter: isHorizontal ? parent.verticalCenter : undefined
+        anchors.bottomMargin: isHorizontal ? 0 : Tokens.padding.medium
+        anchors.leftMargin: isHorizontal ? Tokens.padding.medium : 0
 
-        spacing: 0
+        columns: isHorizontal ? -1 : 1
+        rows: isHorizontal ? 1 : -1
+        flow: isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+        columnSpacing: 0
+        rowSpacing: 0
 
         Repeater {
             model: ScriptModel {
                 id: model
 
-                values: root.Config.bar.statusIcons.values.filter(e => e.enabled)
+                // Configured icons keep their order; plugin icons are appended in
+                // `properties.order` order unless the config already lists their id.
+                values: {
+                    CUtils.dependency(Plugins.entryPointsRevision);
+
+                    const configured = root.Config.bar.statusIcons.values;
+                    const placed = new Set(configured.map(entry => entry.id));
+
+                    const extra = Plugins.entryPoints(EntryPointType.StatusIcon)
+                        .filter(entry => !placed.has(entry.properties.name ?? ""))
+                        .sort((a, b) => {
+                            const byOrder = (a.properties.order ?? 100) - (b.properties.order ?? 100);
+                            return byOrder !== 0 ? byOrder : (a.properties.name ?? "").localeCompare(b.properties.name ?? "");
+                        })
+                        .map(entry => ({
+                            id: entry.properties.name,
+                            enabled: true
+                        }));
+
+                    return configured.filter(entry => entry.enabled).concat(extra);
+                }
             }
 
             DelegateChooser {
@@ -73,6 +102,7 @@ StyledRect {
                         LockStatus {
                             colour: root.colour
                             parentSpacing: root.spacing
+                            horizontal: root.isHorizontal
                         }
                     }
                 }
@@ -131,6 +161,7 @@ StyledRect {
                     delegate: EntryWrapper {
                         BluetoothStatus {
                             colour: root.colour
+                            horizontal: root.isHorizontal
                         }
                     }
                 }
@@ -142,6 +173,17 @@ StyledRect {
                         }
                     }
                 }
+                DelegateChoice {
+                    // An id with no built-in icon (a stale id from another shell) simply gets an
+                    // empty delegate; plugin status icons resolve by name here.
+                    delegate: EntryWrapper {
+                        id: pluginStatusWrapper
+
+                        EntryPointLoader {
+                            entryPoint: Plugins.entryPoints(EntryPointType.StatusIcon).find(e => e.properties.name === pluginStatusWrapper.modelData.id)
+                        }
+                    }
+                }
             }
         }
     }
@@ -150,18 +192,30 @@ StyledRect {
         required property var modelData
         required property int index
         property int margin: root.spacing / 2
-        readonly property bool present: !root.collapsed(modelData)
+        // A plugin status icon is wrapped in an EntryPointLoader; look through it so an icon that
+        // hides itself (feature switched off, no device) also drops its layout spacing.
+        readonly property var content: item && item.item !== undefined ? item.item : item
+        // Item.visible reads the effective visibility, so the wrapper must not use its own
+        // content's visibility to decide whether it is visible: while the bar is hidden (the
+        // show/hide animation, fullscreen) the content is effectively invisible, and the binding
+        // would write false into the wrapper, which keeps the content invisible for good. Size
+        // the wrapper from `present` instead and let the content hide itself.
+        readonly property bool present: (content?.present ?? content?.visible ?? true) && !root.collapsed(modelData)
         property real topGap: present && index !== root.firstPresent ? margin : 0
         property real bottomGap: present && index !== root.lastPresent ? margin : 0
+        property real leftGap: present && index !== root.firstPresent ? margin : 0
+        property real rightGap: present && index !== root.lastPresent ? margin : 0
         default property Item item
         property string name: modelData.id.toLowerCase()
 
-        Layout.topMargin: Math.round(topGap)
-        Layout.bottomMargin: Math.round(bottomGap)
-        Layout.alignment: Qt.AlignHCenter
+        Layout.topMargin: root.isHorizontal ? 0 : Math.round(topGap)
+        Layout.bottomMargin: root.isHorizontal ? 0 : Math.round(bottomGap)
+        Layout.leftMargin: root.isHorizontal ? Math.round(leftGap) : 0
+        Layout.rightMargin: root.isHorizontal ? Math.round(rightGap) : 0
+        Layout.alignment: root.isHorizontal ? Qt.AlignVCenter : Qt.AlignHCenter
 
-        implicitWidth: item?.implicitWidth ?? 0
-        implicitHeight: item?.implicitHeight ?? 0
+        implicitWidth: present ? (item?.implicitWidth ?? 0) : 0
+        implicitHeight: present ? (item?.implicitHeight ?? 0) : 0
 
         children: item
 
@@ -172,6 +226,18 @@ StyledRect {
         }
 
         Behavior on bottomGap {
+            Anim {
+                type: Anim.SlowEffects
+            }
+        }
+
+        Behavior on leftGap {
+            Anim {
+                type: Anim.SlowEffects
+            }
+        }
+
+        Behavior on rightGap {
             Anim {
                 type: Anim.SlowEffects
             }

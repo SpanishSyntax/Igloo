@@ -3,8 +3,10 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Bluetooth
+import Caelestia
 import Caelestia.Components
 import Caelestia.Config
+import Caelestia.Plugins
 import Caelestia.I18n
 import Caelestia.State
 import qs.components
@@ -20,10 +22,22 @@ StyledRect {
     required property BarPopouts.Wrapper popouts
 
     readonly property var quickToggles: {
-        const seenIds = new Set();
+        CUtils.dependency(Plugins.entryPointsRevision);
 
-        return Config.utilities.quickToggles.values.filter(item => {
+        const configured = Config.utilities.quickToggles.values;
+        const placed = new Set(configured.map(item => item.id));
+        const seenIds = new Set();
+        const builtIn = new Set(["wifi", "bluetooth", "mic", "settings", "gameMode", "wallpaperPlaying", "dnd", "vpn"]);
+        const provided = new Set(Plugins.entryPoints(EntryPointType.QuickToggle).map(entry => entry.properties.name ?? ""));
+
+        const result = configured.filter(item => {
             if (!item.enabled || seenIds.has(item.id))
+                return false;
+
+            // A plugin toggle left in the config after its plugin was removed or disabled would
+            // otherwise keep an empty slot in the row. A plugin can also hide its toggle while the
+            // feature behind it is switched off (`utilities.toggleHidden(id)`).
+            if (!builtIn.has(item.id) && (!provided.has(item.id) || Hooks.any("utilities.toggleHidden", [item.id])))
                 return false;
 
             // TODO: hide wallpaper playing toggle if wallpaper is live
@@ -34,6 +48,21 @@ StyledRect {
             seenIds.add(item.id);
             return true;
         });
+
+        // Plugin toggles without a config entry are appended after the configured ones, in
+        // `properties.order` order. Listing an id in the config (enabled or not) takes it over.
+        const extra = Plugins.entryPoints(EntryPointType.QuickToggle)
+            .filter(entry => !placed.has(entry.properties.name ?? "") && !Hooks.any("utilities.toggleHidden", [entry.properties.name ?? ""]))
+            .sort((a, b) => {
+                const byOrder = (a.properties.order ?? 100) - (b.properties.order ?? 100);
+                return byOrder !== 0 ? byOrder : (a.properties.name ?? "").localeCompare(b.properties.name ?? "");
+            })
+            .map(entry => ({
+                id: entry.properties.name,
+                enabled: true
+            }));
+
+        return result.concat(extra);
     }
     readonly property int splitIndex: Math.ceil(quickToggles.length / 2)
     readonly property bool needExtraRow: quickToggles.length > 6
@@ -63,6 +92,13 @@ StyledRect {
             visible: root.needExtraRow
             model: root.needExtraRow ? root.quickToggles.slice(root.splitIndex) : []
         }
+    }
+
+    LoggingCategory {
+        id: logCat
+
+        name: "caelestia.utilities.toggles"
+        defaultLogLevel: LoggingCategory.Info
     }
 
     component QuickToggleRow: ButtonRow {
@@ -154,6 +190,25 @@ StyledRect {
                         isToggle: VPN.status.state !== "needs-auth" && VPN.status.state !== "error"
                         inactiveOnColour: Colours.palette.m3onSurfaceVariant
                         onClicked: VPN.toggle()
+                    }
+                }
+                DelegateChoice {
+                    delegate: EntryPointLoader {
+                        required property var modelData
+
+                        // qmllint disable missing-property
+                        readonly property bool fillWidth: item?.fillWidth ?? true
+                        readonly property bool shapeMorph: item?.shapeMorph ?? true
+                        readonly property real shapeMorphExpansion: item?.shapeMorphExpansion ?? 0
+                        // qmllint enable missing-property
+
+                        entryPoint: {
+                            const id = modelData.id;
+                            const entry = Plugins.entryPoints(EntryPointType.QuickToggle).find(e => e.properties.name === id);
+                            if (!entry)
+                                console.warn(logCat, "No plugin entry point found for", id);
+                            return entry;
+                        }
                     }
                 }
             }

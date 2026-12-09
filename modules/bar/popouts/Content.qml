@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.SystemTray
 import Caelestia.Config
+import Caelestia.Plugins
 import qs.components
 import qs.services
 import qs.modules.bar.popouts.kblayout
@@ -12,8 +13,15 @@ Item {
     id: root
 
     required property PopoutState popouts
+    required property ShellScreen screen
     readonly property Popout currentPopout: content.children.find(c => c.shouldBeActive) ?? null
     readonly property Item current: currentPopout?.item ?? null
+
+    // A plugin `bar-popout` whose `entry` is a stock popout's name ("battery", "audio", …) takes
+    // that popout's place: the stock one stays inactive while the plugin provides one. A plugin
+    // that bundles several features can switch its popout off at runtime by answering true to
+    // `popouts.pluginOff(name)`; the stock popout is then used again.
+    readonly property var pluginPopoutNames: Array.from(Plugins.entryPoints(EntryPointType.BarPopout)).map(entry => entry.properties.entry ?? "").filter(name => !Hooks.any("popouts.pluginOff", [name]))
 
     readonly property var trayItemsToIndices: SystemTray.items.values.filter(i => i.status !== Status.Passive && !GlobalConfig.bar.tray.hiddenIcons.includes(i.id)).reduce((acc, item, i) => {
         acc[item.id] = i;
@@ -158,13 +166,42 @@ Item {
                 }
             }
         }
+
+        Repeater {
+            model: ScriptModel {
+                values: Plugins.entryPoints(EntryPointType.BarPopout) as Array
+            }
+
+            Popout {
+                id: entryPointPopout
+
+                required property pluginEntryPoint modelData
+
+                name: modelData.properties.entry
+                fromPlugin: true
+                sourceComponent: EntryPointLoader {
+                    id: entryPointLoader
+
+                    entryPoint: entryPointPopout.modelData
+
+                    // A plugin popout can declare `popouts` to close itself or switch to another
+                    // popout (a dock uses this for its hover/context pair). `screen` lets it open
+                    // windows or map coordinates.
+                    onItemChanged: entryPointLoader.injectProperties(item, {
+                        popouts: root.popouts,
+                        screen: root.screen
+                    })
+                }
+            }
+        }
     }
 
     component Popout: Loader {
         id: popout
 
         required property string name
-        readonly property bool shouldBeActive: root.popouts.currentName === name
+        property bool fromPlugin: false
+        readonly property bool shouldBeActive: root.popouts.currentName === name && (fromPlugin ? root.pluginPopoutNames.includes(name) : !root.pluginPopoutNames.includes(name))
         property bool ready: true
 
         anchors.centerIn: parent

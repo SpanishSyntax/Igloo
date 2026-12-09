@@ -47,7 +47,7 @@ Item {
             anchors.leftMargin: Tokens.spacing.medium
             anchors.verticalCenter: icon.verticalCenter
 
-            implicitWidth: parent.width - icon.width - favouriteIcon.width
+            implicitWidth: parent.width - icon.width - itemActions.width - favouriteIcon.width - Tokens.padding.small
             implicitHeight: name.implicitHeight + comment.implicitHeight
 
             StyledText {
@@ -65,9 +65,37 @@ Item {
                 color: Colours.palette.m3outline
 
                 elide: Text.ElideRight
-                width: root.width - icon.width - favouriteIcon.width - Tokens.rounding.extraLargeIncreased
+                width: root.width - icon.width - itemActions.width - favouriteIcon.width - Tokens.rounding.extraLargeIncreased
 
                 anchors.top: name.bottom
+            }
+        }
+
+        // Extra per-app actions supplied by plugins through the `launcher.itemActions` slot. Each
+        // injected component gets `entry` (the DesktopEntry) and `screenState` set after loading.
+        Row {
+            id: itemActions
+
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.right: favouriteIcon.left
+            anchors.rightMargin: Tokens.padding.small
+            spacing: Tokens.spacing.extraSmall
+
+            Repeater {
+                model: Hooks.slot("launcher.itemActions")
+
+                delegate: Loader {
+                    required property var modelData
+
+                    sourceComponent: modelData.component
+
+                    onLoaded: {
+                        for (const key in modelData.properties)
+                            item[key] = modelData.properties[key];
+                        item.entry = root.modelData;
+                        item.screenState = root.screenState;
+                    }
+                }
             }
         }
 

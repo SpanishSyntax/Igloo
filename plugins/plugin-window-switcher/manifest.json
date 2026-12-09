@@ -1,0 +1,36 @@
+{
+    "name": "windowswitcher",
+    "displayName": "Window Switcher",
+    "author": "deeadly137",
+    "version": "0.2.0",
+    "icon": "window",
+    "description": "Search open Hyprland windows in the launcher and focus one, optionally limited to the active workspace.",
+    "banner": "banner.webp",
+    "license": "GPL-3.0-only",
+    "homepage": "https://github.com/deeadly137/caelestia-plugins/tree/main/plugins/plugin-window-switcher",
+    "permissions": [
+        "hyprland"
+    ],
+    "categories": ["launcher", "productivity"],
+    "tags": [
+        "midnight",
+        "launcher",
+        "hyprland",
+        "windows"
+    ],
+    "settings": "settings.qml",
+    "entryPoints": [
+        {
+            "type": "custom",
+            "source": "WindowStore.qml"
+        },
+        {
+            "type": "launcher-provider",
+            "source": "WindowProvider.qml",
+            "properties": {
+                "name": "windows",
+                "order": 60
+            }
+        }
+    ]
+}

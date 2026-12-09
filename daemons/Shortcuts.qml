@@ -19,6 +19,16 @@ Scope {
         return "";
     }
 
+    function openLauncher(search: string): void {
+        if (root.hasFullscreen)
+            return;
+        const screenState = ShellState.forActive();
+        screenState.launcherSpec = null;
+        screenState.launcherMode = "";
+        ShellState.launcherInitialSearch = search;
+        screenState.launcher = true;
+    }
+
     function openLauncherMode(mode: string): void {
         if (root.hasFullscreen)
             return;
@@ -26,6 +36,15 @@ Scope {
         screenState.launcherSpec = null;
         screenState.launcherMode = normaliseLauncherMode(mode);
         screenState.launcher = true;
+    }
+
+    function openPluginLauncherMode(mode: string): void {
+        const action = Hooks.value(`launcher.action.${mode}`, "");
+        if (!action) {
+            console.warn(lc, `No plugin provides the launcher "${mode}" action`);
+            return;
+        }
+        root.openLauncher(`${GlobalConfig.launcher.actionPrefix}${action} `);
     }
 
     function toggleLauncherMode(mode: string): void {
@@ -207,9 +226,22 @@ Scope {
         target: "drawers"
     }
 
+    // Supports both built-in path/custom picker modes and plugin-provided search modes
+    // (`caelestia clipboard` / `caelestia emoji -p` via `launcher.action.<mode>` value hooks).
     IpcHandler {
         function open(mode: string): void {
-            root.openLauncherMode(mode);
+            if (mode === "" || mode === "edit" || mode === "term")
+                root.openLauncherMode(mode);
+            else
+                root.openLauncher(mode);
+        }
+
+        function openClipboard(): void {
+            root.openPluginLauncherMode("clipboard");
+        }
+
+        function openEmoji(): void {
+            root.openPluginLauncherMode("emoji");
         }
 
         function toggle(mode: string): void {
@@ -250,6 +282,12 @@ Scope {
     IpcHandler {
         function open(): void {
             WindowFactory.create();
+        }
+
+        // A PageRegistry id: wallpaper, network, devices, audio, updates, plugins, panels, apps,
+        // services, language, about
+        function openPage(page: string): void {
+            WindowFactory.create(null, {}, page);
         }
 
         target: "nexus"

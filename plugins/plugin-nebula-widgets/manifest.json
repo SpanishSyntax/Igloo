@@ -1,0 +1,44 @@
+{
+    "name": "NebulaWidgets",
+    "author": "deeadly137",
+    "version": "2.5.0",
+    "icon": "widgets",
+    "description": "Desktop widgets: Nebula-style shaped clock, calendar, battery, image and note, a desktop clock in five styles, and 15 cards (weather, at a glance, media, resources, to-do, notes, countdown, Focus timer, user card and more) with quick-edit options. Edit mode with snapping and resizing.",
+    "license": "GPL-3.0-only",
+    "homepage": "https://github.com/deeadly137/caelestia-plugins/tree/main/plugins/plugin-nebula-widgets",
+    "permissions": [
+        "network"
+    ],
+    "categories": ["desktop", "appearance"],
+    "tags": [
+        "desktop",
+        "widget",
+        "clock",
+        "calendar",
+        "battery",
+        "image",
+        "text",
+        "notes",
+        "nebula",
+        "edit mode"
+    ],
+    "banner": "banner.webp",
+    "settings": "settings.qml",
+    "entryPoints": [
+        {
+            "type": "desktop-widget",
+            "source": "NebulaWidgets.qml"
+        },
+        {
+            "type": "page-extension",
+            "source": "WidgetsPage.qml",
+            "properties": {
+                "page": "wallpaper",
+                "subpage": "widgets",
+                "subpageTitle": "Widgets",
+                "subpageIcon": "widgets",
+                "order": 10
+            }
+        }
+    ]
+}

@@ -1,0 +1,46 @@
+{
+    "name": "dashterminal",
+    "displayName": "Dashboard Terminal",
+    "author": "deeadly137",
+    "version": "1.0.0",
+    "api": 1,
+    "icon": "terminal",
+    "description": "A terminal tab in the dashboard: run shell commands and see their output without opening a terminal window.",
+    "banner": "banner.webp",
+    "license": "GPL-3.0-only",
+    "homepage": "https://github.com/deeadly137/caelestia-plugins/tree/main/plugins/plugin-dashboard-terminal",
+    "permissions": [
+        "processes"
+    ],
+    "categories": ["dashboard", "productivity"],
+    "tags": [
+        "midnight",
+        "dashboard",
+        "terminal"
+    ],
+    "settings": "settings.qml",
+    "migrateSettingsFrom": [
+        {
+            "id": "deeadly137/dimessentials",
+            "keys": [
+                "shell"
+            ]
+        }
+    ],
+    "entryPoints": [
+        {
+            "type": "custom",
+            "source": "DashboardTerminal.qml"
+        },
+        {
+            "type": "dashboard-tab",
+            "source": "TerminalTab.qml",
+            "properties": {
+                "name": "terminal",
+                "icon": "terminal",
+                "order": 50,
+                "label": "Terminal"
+            }
+        }
+    ]
+}

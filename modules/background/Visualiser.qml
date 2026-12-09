@@ -15,8 +15,18 @@ Item {
     required property ShellScreen screen
     required property Item wallpaper
 
-    readonly property bool shouldBeActive: Config.background.visualiser.enabled && (!Config.background.visualiser.autoHide || (Hypr.monitorFor(screen)?.activeWorkspace?.toplevels?.values.every(t => t.lastIpcObject?.floating) ?? true))
+    // A plugin that draws its own visualiser (GPU Visualiser) sets `background.visualiser.replaced`
+    // so the two are never on screen together.
+    readonly property bool replaced: Hooks.value("background.visualiser.replaced", false) === true
+    readonly property bool shouldBeActive: !root.replaced && Config.background.visualiser.enabled && (!Config.background.visualiser.autoHide || (Hypr.monitorFor(screen)?.activeWorkspace?.toplevels?.values.every(t => t.lastIpcObject?.floating) ?? true))
     property real offset: shouldBeActive ? 0 : screen.height * 0.2
+
+    // The bars have to clear the bar on whichever edge it sits on. `exclusiveZone` is the bar's
+    // reserved thickness (border thickness while it is hidden), so use the same fallback as the
+    // desktop widgets when no bar is instantiated yet.
+    readonly property string barPosition: Hooks.barPosition(Config)
+    readonly property int barExclusiveZone: ShellState.componentsFor(root.screen)?.bar?.exclusiveZone ?? (Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.small, Config.border.thickness))
+    readonly property real barMargin: Tokens.padding.large + Tokens.spacing.small
 
     opacity: shouldBeActive ? 1 : 0
 
@@ -60,7 +70,10 @@ Item {
 
                     anchors.fill: parent
                     anchors.margins: Config.border.thickness
-                    anchors.leftMargin: (ShellState.componentsFor(root.screen)?.bar?.exclusiveZone ?? 0) + Tokens.spacing.small * Config.background.visualiser.spacing
+                    anchors.leftMargin: root.barPosition === "left" ? root.barExclusiveZone + root.barMargin : root.barMargin
+                    anchors.rightMargin: root.barPosition === "right" ? root.barExclusiveZone + root.barMargin : root.barMargin
+                    anchors.topMargin: root.barPosition === "top" ? root.barExclusiveZone : Config.border.thickness
+                    anchors.bottomMargin: root.barPosition === "bottom" ? root.barExclusiveZone : Config.border.thickness
 
                     values: Audio.cava.values
                     primaryColor: Qt.alpha(Colours.palette.m3primary, 0.7)
@@ -71,6 +84,15 @@ Item {
                     animationDuration: Tokens.anim.durations.normal
 
                     Behavior on anchors.leftMargin {
+                        Anim {}
+                    }
+                    Behavior on anchors.rightMargin {
+                        Anim {}
+                    }
+                    Behavior on anchors.topMargin {
+                        Anim {}
+                    }
+                    Behavior on anchors.bottomMargin {
                         Anim {}
                     }
                 }

@@ -12,11 +12,13 @@ import qs.modules.sidebar as Sidebar
 import qs.modules.utilities as Utilities
 import qs.modules.bar.popouts as BarPopouts
 import qs.modules.utilities.toasts as Toasts
+import qs.services
 
 Item {
     id: root
 
     required property ShellScreen screen
+    Config.screen: screen.name
     required property ScreenState screenState
     required property Bar.BarWrapper bar
     required property real borderThickness
@@ -34,20 +36,119 @@ Item {
     readonly property alias toasts: toasts
     readonly property alias sidebar: sidebar
 
+    readonly property real leftMargin: anchors.leftMargin
+    readonly property real rightMargin: anchors.rightMargin
+    readonly property real topMargin: anchors.topMargin
+    readonly property real bottomMargin: anchors.bottomMargin
+
     anchors.fill: parent
-    anchors.margins: borderThickness
-    anchors.leftMargin: bar.implicitWidth
+    anchors.leftMargin: Hooks.barPosition(Config) === "left" ? bar.implicitWidth : borderThickness
+    anchors.rightMargin: Hooks.barPosition(Config) === "right" ? bar.implicitWidth : borderThickness
+    anchors.topMargin: Hooks.barPosition(Config) === "top" ? bar.implicitHeight : borderThickness
+    anchors.bottomMargin: Hooks.barPosition(Config) === "bottom" ? bar.implicitHeight : borderThickness
+
+    states: [
+        State {
+            name: "right"
+            Config.screen: root.screen.name
+            when: Hooks.barPosition(Config) === "right"
+
+            AnchorChanges {
+                target: osdWrapper
+                anchors.left: parent.left
+                anchors.right: undefined
+            }
+            AnchorChanges {
+                target: osd
+                anchors.left: parent.left
+                anchors.right: undefined
+            }
+            AnchorChanges {
+                target: notifications
+                anchors.left: parent.left
+                anchors.right: undefined
+            }
+            AnchorChanges {
+                target: sessionWrapper
+                anchors.left: parent.left
+                anchors.right: undefined
+            }
+            AnchorChanges {
+                target: session
+                anchors.left: parent.left
+                anchors.right: undefined
+            }
+            AnchorChanges {
+                target: utilities
+                anchors.left: parent.left
+                anchors.right: undefined
+            }
+            AnchorChanges {
+                target: toasts
+                anchors.left: parent.left
+                anchors.right: undefined
+            }
+            PropertyChanges {
+                target: toasts
+                anchors.leftMargin: Tokens.padding.medium + (sidebar.visible ? sidebar.width * (1 - sidebar.offsetScale) : 0)
+                anchors.rightMargin: 0
+            }
+            AnchorChanges {
+                target: sidebar
+                anchors.left: parent.left
+                anchors.right: undefined
+            }
+        },
+
+        State {
+            name: "bottom"
+            Config.screen: root.screen.name
+            when: Hooks.barPosition(Config) === "bottom"
+
+            AnchorChanges {
+                target: notifications
+                anchors.top: undefined
+                anchors.bottom: parent.bottom
+            }
+            AnchorChanges {
+                target: utilities
+                anchors.bottom: undefined
+                anchors.top: parent.top
+            }
+            AnchorChanges {
+                target: toasts
+                anchors.left: parent.left
+                anchors.right: undefined
+            }
+            PropertyChanges {
+                target: toasts
+                anchors.leftMargin: Tokens.padding.medium + (sidebar.visible ? sidebar.width * (1 - sidebar.offsetScale) : 0)
+                anchors.rightMargin: 0
+            }
+            AnchorChanges {
+                target: sidebar
+                anchors.top: utilities.bottom
+                anchors.bottom: notifications.top
+            }
+            PropertyChanges {
+                target: sidebar
+                anchors.topMargin: -4
+            }
+        }
+    ]
 
     Item {
         id: osdWrapper
 
         anchors.verticalCenter: parent.verticalCenter
         anchors.right: parent.right
-        anchors.rightMargin: sessionWrapper.anchors.rightMargin + session.width * (1 - session.offsetScale)
+        anchors.leftMargin: Hooks.barPosition(Config) === "right" ? sidebar.width * (1 - sidebar.offsetScale) + session.width * (1 - session.offsetScale) : 0
+        anchors.rightMargin: Hooks.barPosition(Config) !== "right" ? sidebar.width * (1 - sidebar.offsetScale) + session.width * (1 - session.offsetScale) : 0
         clip: sidebar.visible || session.visible
 
         implicitWidth: osd.implicitWidth * (1 - osd.offsetScale)
         implicitHeight: osd.implicitHeight
+        visible: osd.offsetScale < 1
 
         Osd.Wrapper {
             id: osd
@@ -64,6 +165,8 @@ Item {
     Notifications.Wrapper {
         id: notifications
 
+        property bool shouldPush: popoutsWrapper.offsetScale < 1 && !popoutsWrapper.content.isDockPopout && !sidebar.visible && popoutsWrapper.content.currentSection === "end"
+
         screenState: root.screenState
         sidebarPanel: sidebar
         osdPanel: osdWrapper
@@ -72,6 +175,8 @@ Item {
 
         anchors.top: parent.top
         anchors.right: parent.right
+        anchors.topMargin: (Hooks.barPosition(Config) === "top" && shouldPush) ? (popoutsWrapper.implicitHeight + Tokens.spacing.medium) : 0
+        anchors.bottomMargin: (Hooks.barPosition(Config) === "bottom" && shouldPush) ? (popoutsWrapper.implicitHeight + Tokens.spacing.medium) : 0
     }
 
     Item {
@@ -79,11 +184,13 @@ Item {
 
         anchors.verticalCenter: parent.verticalCenter
         anchors.right: parent.right
-        anchors.rightMargin: sidebar.width * (1 - sidebar.offsetScale)
+        anchors.leftMargin: Hooks.barPosition(Config) === "right" ? sidebar.width * (1 - sidebar.offsetScale) : 0
+        anchors.rightMargin: Hooks.barPosition(Config) !== "right" ? sidebar.width * (1 - sidebar.offsetScale) : 0
         clip: sidebar.visible
 
         implicitWidth: session.implicitWidth * (1 - session.offsetScale)
         implicitHeight: session.implicitHeight
+        visible: session.offsetScale < 1
 
         Session.Wrapper {
             id: session
@@ -120,6 +227,7 @@ Item {
         id: popoutsWrapper
 
         screen: root.screen
+        bar: root.bar
         borderThickness: root.borderThickness
     }
 
@@ -138,18 +246,24 @@ Item {
         id: toasts
 
         anchors.bottom: sidebar.visible ? parent.bottom : utilities.top
-        anchors.right: sidebar.left
+        anchors.right: parent.right
         anchors.margins: Tokens.padding.medium
+        anchors.rightMargin: Tokens.padding.medium + (sidebar.visible ? sidebar.width * (1 - sidebar.offsetScale) : 0)
     }
 
     Sidebar.Wrapper {
         id: sidebar
 
         screenState: root.screenState
+        popouts: popoutsWrapper.content
+        utilities: utilities
 
         anchors.top: notifications.bottom
         anchors.bottom: utilities.top
         anchors.right: parent.right
-        anchors.topMargin: -notifications.anchors.topMargin
+        property bool shouldPush: popoutsWrapper.offsetScale < 1 && !popoutsWrapper.content.isDockPopout && popoutsWrapper.content.currentSection === "end"
+
+        anchors.topMargin: (Hooks.barPosition(Config) === "top" && shouldPush) ? (popoutsWrapper.implicitHeight + Tokens.spacing.medium) : -notifications.anchors.topMargin
+        anchors.bottomMargin: (Hooks.barPosition(Config) === "bottom" && shouldPush) ? (popoutsWrapper.implicitHeight + Tokens.spacing.medium) : 0
     }
 }

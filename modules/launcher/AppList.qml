@@ -58,7 +58,7 @@ StyledListView {
                 if (text.startsWith(`${prefix}${action} `))
                     return action;
 
-            return "actions";
+            return providers.matchesAction(text) ? "plugin" : "actions";
         }
 
         return "apps";
@@ -71,7 +71,9 @@ StyledListView {
         case "paths":
             return PathPicker.query(text, pathModeFor(text, mode), spec);
         case "actions":
-            return Actions.query(text);
+            return [...Actions.query(text), ...providers.actionResults(text)];
+        case "plugin":
+            return providers.query(text).filter(result => result.pluginTrigger);
         case "calc":
             return [0];
         case "scheme":
@@ -79,7 +81,13 @@ StyledListView {
         case "variant":
             return M3Variants.query(text);
         default:
-            return Apps.search(text);
+            const plugin = providers.query(text);
+            const apps = Apps.search(text);
+            // A provider whose trigger matched owns the query, so Enter runs it instead of an app
+            // that merely fuzzy-matches the same text.
+            const triggered = plugin.filter(result => result.pluginTrigger);
+            const rest = plugin.filter(result => !result.pluginTrigger);
+            return [...triggered, ...apps, ...rest];
         }
     }
 
@@ -137,7 +145,14 @@ StyledListView {
             name: "apps"
 
             PropertyChanges {
-                root.delegate: appItem
+                root.delegate: launcherItem
+            }
+        },
+        State {
+            name: "plugin"
+
+            PropertyChanges {
+                root.delegate: launcherItem
             }
         },
         State {
@@ -306,10 +321,14 @@ StyledListView {
         }
     }
 
-    Component {
-        id: appItem
+    LauncherProviders {
+        id: providers
+    }
 
-        AppItem {
+    Component {
+        id: launcherItem
+
+        LauncherItem {
             screenState: root.screenState
         }
     }

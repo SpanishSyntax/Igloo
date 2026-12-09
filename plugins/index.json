@@ -1,0 +1,137 @@
+{
+    "schema": 2,
+    "featured": [
+        "deeadly137/nebulawidgets",
+        "deeadly137/bettersidebar",
+        "deeadly137/visualiser",
+        "deeadly137/focus",
+        "deeadly137/desktoplyrics"
+    ],
+    "plugins": [
+        {
+            "id": "deeadly137/desktoplyrics",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-desktop-lyrics"
+        },
+        {
+            "id": "deeadly137/desktoppet",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-desktop-pet"
+        },
+        {
+            "id": "deeadly137/nebulawidgets",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-nebula-widgets"
+        },
+        {
+            "id": "xlonely/betterlyrics",
+            "repo": "https://github.com/LonelyOmen/caelestia-plugins.git",
+            "path": "plugins/better-lyrics"
+        },
+        {
+            "id": "deeadly137/pipmanager",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-pipmanager"
+        },
+        {
+            "id": "deeadly137/windowswitcher",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-window-switcher"
+        },
+        {
+            "id": "deeadly137/dock",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-dock"
+        },
+        {
+            "id": "deeadly137/discordrpc",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-discord-rpc"
+        },
+        {
+            "id": "deeadly137/autogamemode",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-auto-gamemode"
+        },
+        {
+            "id": "xlonely/astra",
+            "repo": "https://github.com/LonelyOmen/caelestia-plugins.git",
+            "path": "plugins/astra-strike"
+        },
+        {
+            "id": "deeadly137/bettersidebar",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-better-sidebar"
+        },
+        {
+            "id": "deeadly137/taskbarplus",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-taskbar-plus"
+        },
+        {
+            "id": "deeadly137/wallfinder",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-wallfinder"
+        },
+        {
+            "id": "deeadly137/dashterminal",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-dashboard-terminal"
+        },
+        {
+            "id": "deeadly137/launcherplus",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-launcher-plus"
+        },
+        {
+            "id": "deeadly137/notes",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-notes"
+        },
+        {
+            "id": "deeadly137/equalizer",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-equalizer"
+        },
+        {
+            "id": "deeadly137/focus",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-focus"
+        },
+        {
+            "id": "deeadly137/tailscale",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-tailscale"
+        },
+        {
+            "id": "deeadly137/visualiser",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-visualiser"
+        },
+        {
+            "id": "deeadly137/barpenguin",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-bar-penguin"
+        },
+        {
+            "id": "deeadly137/powerplus",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-power-plus"
+        },
+        {
+            "id": "deeadly137/audioplus",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-audio-plus"
+        },
+        {
+            "id": "deeadly137/shellassets",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-shell-assets"
+        },
+        {
+            "id": "deeadly137/welcome",
+            "repo": "https://github.com/deeadly137/caelestia-plugins.git",
+            "path": "plugins/plugin-welcome"
+        }
+    ]
+}

@@ -37,6 +37,30 @@ QtObject {
                 Component {
                     ColourSelect {}
                 }
+                Component {
+                    PluginSubPage {
+                        page: "wallpaper"
+                        slot: 0
+                    }
+                }
+                Component {
+                    PluginSubPage {
+                        page: "wallpaper"
+                        slot: 1
+                    }
+                }
+                Component {
+                    PluginSubPage {
+                        page: "wallpaper"
+                        slot: 2
+                    }
+                }
+                Component {
+                    PluginSubPage {
+                        page: "wallpaper"
+                        slot: 3
+                    }
+                }
             }
         },
 
@@ -95,10 +119,19 @@ QtObject {
 
         // System
         Component {
+            // Updates
             PlaceholderComp {}
         },
         Component {
-            PlaceholderComp {}
+            // Plugins
+            StackPage {
+                Component {
+                    PluginsPage {}
+                }
+                Component {
+                    PluginDetailPage {}
+                }
+            }
         },
 
         // Shell
