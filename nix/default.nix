@@ -5,6 +5,7 @@
   makeWrapper,
   makeFontsConf,
   fish,
+  git,
   ddcutil,
   brightnessctl,
   networkmanager,
@@ -43,6 +44,7 @@
   runtimeDeps =
     [
       fish
+      git
       ddcutil
       brightnessctl
       networkmanager
