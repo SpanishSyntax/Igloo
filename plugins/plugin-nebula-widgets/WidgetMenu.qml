@@ -18,8 +18,9 @@ import deeadly137.nebulawidgets
 StyledWindow {
     id: window
 
-    // The window object is not an item, so it inherits no screen from the scene. Tokens is used
-    // directly on the root, so point it at this window's screen.
+    // The window object is not an item, so it inherits no screen from the scene. Config and Tokens
+    // are used directly on the root, so point both at this window's screen.
+    Config.screen: screen?.name ?? ""
     Tokens.screen: screen?.name ?? ""
 
     name: "widget-menu"
@@ -38,6 +39,7 @@ StyledWindow {
     property string imageTarget: ""
 
     readonly property string screenName: screen?.name ?? ""
+    readonly property bool editing: Widgets.isEditing(window.screenName)
     readonly property real screenX: screen?.x ?? 0
     readonly property real screenY: screen?.y ?? 0
     readonly property real screenWidth: screen?.width ?? width
@@ -432,18 +434,18 @@ StyledWindow {
                 IconButton {
                     implicitWidth: 36
                     implicitHeight: 36
-                    type: Widgets.editing ? IconButton.Filled : IconButton.Text
+                    type: window.editing ? IconButton.Filled : IconButton.Text
                     icon: "edit"
                     onClicked: {
                         Widgets.closeMenu();
-                        Widgets.editing = !Widgets.editing;
+                        Widgets.setEditing(window.screenName, !window.editing);
                     }
                 }
 
                 IconButton {
                     implicitWidth: 36
                     implicitHeight: 36
-                    visible: Quickshell.screens.length > 1
+                    visible: Screens.screens.length > 1
                     type: IconButton.Text
                     icon: "move_down"
                     onClicked: {

@@ -968,7 +968,7 @@ Item {
                         }
 
                         StyledRect {
-                            visible: Quickshell.screens.length > 1
+                            visible: Screens.screens.length > 1
                             Layout.preferredWidth: 36
                             height: 34
                             radius: 17

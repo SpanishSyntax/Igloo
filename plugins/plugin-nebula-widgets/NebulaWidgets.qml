@@ -18,7 +18,7 @@ Item {
     required property SettingsObject settings
 
     readonly property string screenName: Config.screen
-    readonly property var screen: Quickshell.screens.find(candidate => candidate.name === root.screenName) ?? null
+    readonly property var screen: Screens.screens.find(candidate => candidate.name === root.screenName) ?? Quickshell.screens.find(candidate => candidate.name === root.screenName) ?? null
     readonly property alias inputMask: canvas.inputMask
     // A notes or to-do card is being typed into, or a card's quick-edit popover is open
     readonly property bool wantsKeyboard: Widgets.textEditingCount > 0 || canvas.quickOpen
@@ -67,9 +67,9 @@ Item {
         visible: root.cornerEnabled
     }
 
-    // `qs -c caelestia ipc call nebulawidgets edit` and friends; registered once, by the first screen
+    // `qs -c caelestia ipc call nebulawidgets edit` and friends; registered once, by the first active screen
     Loader {
-        active: root.screen === Quickshell.screens[0]
+        active: root.screen !== null && root.screen === Screens.screens[0]
 
         sourceComponent: IpcHandler {
             function edit(): void {

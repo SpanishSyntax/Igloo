@@ -15,16 +15,17 @@ import deeadly137.nebulawidgets
 ColumnLayout {
     id: root
 
-    property string selectedScreen: Config.screen || (Quickshell.screens[0]?.name ?? "")
+    property string selectedScreen: Config.screen || (Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? "")
 
     spacing: Tokens.spacing.extraSmall / 2
 
     Connections {
-        target: Quickshell
+        target: Screens
 
         function onScreensChanged(): void {
-            if (!Quickshell.screens.some(s => s.name === root.selectedScreen))
-                root.selectedScreen = Config.screen || (Quickshell.screens[0]?.name ?? "");
+            const screens = Screens.screens.length > 0 ? Screens.screens : Quickshell.screens;
+            if (!screens.some(s => s.name === root.selectedScreen))
+                root.selectedScreen = Config.screen || (screens[0]?.name ?? "");
         }
     }
 
@@ -69,7 +70,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         Layout.bottomMargin: Tokens.spacing.small
-        visible: Quickshell.screens.length > 1
+        visible: Screens.screens.length > 1
         spacing: Tokens.spacing.small
 
         StyledText {
@@ -83,7 +84,7 @@ ColumnLayout {
             spacing: Tokens.spacing.small
 
             Repeater {
-                model: Quickshell.screens
+                model: Screens.screens
 
                 IconTextButton {
                     required property ShellScreen modelData
@@ -117,7 +118,7 @@ ColumnLayout {
             readonly property var cfg: Widgets.get(modelData) ?? ({})
 
             Layout.fillWidth: true
-            visible: Quickshell.screens.length <= 1 || !cfg.screen || cfg.screen === root.selectedScreen
+            visible: Screens.screens.length <= 1 || !cfg.screen || cfg.screen === root.selectedScreen
             implicitHeight: rowLayout.implicitHeight + Tokens.padding.medium * 2
             color: Colours.tPalette.m3surfaceContainer
             radius: Tokens.rounding.medium
@@ -162,7 +163,7 @@ ColumnLayout {
                 IconButton {
                     implicitWidth: 36
                     implicitHeight: 36
-                    visible: Quickshell.screens.length > 1
+                    visible: Screens.screens.length > 1
                     type: IconButton.Text
                     icon: "move_down"
                     onClicked: Widgets.moveToNextScreen(row.modelData)
@@ -186,7 +187,7 @@ ColumnLayout {
 
     StyledRect {
         Layout.fillWidth: true
-        visible: !Widgets.list.some(w => Quickshell.screens.length <= 1 || !w.screen || w.screen === root.selectedScreen)
+        visible: !Widgets.list.some(w => Screens.screens.length <= 1 || !w.screen || w.screen === root.selectedScreen)
         implicitHeight: emptyText.implicitHeight + Tokens.padding.large * 2
         color: Colours.tPalette.m3surfaceContainer
         radius: Tokens.rounding.medium

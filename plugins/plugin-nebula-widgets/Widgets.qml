@@ -46,8 +46,62 @@ Singleton {
     readonly property var clockStyles: ["classic", "smooth", "stacked", "pixel", "cookie"]
     readonly property var surfaceStyles: ["glass", "blur", "frosted", "material"]
 
-    // Edit mode: widgets can be moved and resized; otherwise they are fixed and interactive.
+    // Per-monitor edit mode: each screen can be unlocked independently; `editing` reflects whether
+    // any screen is editing and setting it toggles all active screens (used by IPC and Nexus).
+    property var editingScreens: []
     property bool editing: false
+    property bool _syncingEditing: false
+
+    signal quickCardRequested(string id, string screenName)
+
+    function activeScreens(): var {
+        return Screens.screens.length > 0 ? Screens.screens : Quickshell.screens;
+    }
+
+    function isEditing(screenName: string): bool {
+        return screenName !== "" && editingScreens.includes(screenName);
+    }
+
+    function setEditing(screenName: string, active: bool): void {
+        if (!screenName)
+            return;
+        const has = editingScreens.includes(screenName);
+        if (active === has)
+            return;
+        editingScreens = active ? editingScreens.concat([screenName]) : editingScreens.filter(name => name !== screenName);
+        _syncingEditing = true;
+        editing = editingScreens.length > 0;
+        _syncingEditing = false;
+    }
+
+    function setAllEditing(active: bool): void {
+        const screens = activeScreens();
+        editingScreens = active ? screens.map(screen => screen.name) : [];
+        _syncingEditing = true;
+        editing = editingScreens.length > 0;
+        _syncingEditing = false;
+    }
+
+    onEditingChanged: {
+        if (_syncingEditing)
+            return;
+        setAllEditing(editing);
+    }
+
+    Connections {
+        target: Screens
+
+        function onScreensChanged(): void {
+            const valid = new Set(root.activeScreens().map(screen => screen.name));
+            const next = root.editingScreens.filter(name => valid.has(name));
+            if (next.length !== root.editingScreens.length) {
+                root.editingScreens = next;
+                root._syncingEditing = true;
+                root.editing = next.length > 0;
+                root._syncingEditing = false;
+            }
+        }
+    }
     // Global widget scale (plugin setting), read by WidgetMetrics
     property real scale: 1
     // Plugin settings for the cards' surfaces
@@ -115,15 +169,22 @@ Singleton {
         menuId = "";
     }
 
+    function openQuickCard(id: string, screenName: string): void {
+        closeMenu();
+        setEditing(screenName, true);
+        quickCardRequested(id, screenName);
+    }
+
     property string dragId: ""
     property string dragSource: ""
     property real dragX: 0
     property real dragY: 0
 
     function screenAt(x: real, y: real): var {
-        let best = Quickshell.screens[0] ?? null;
+        const screens = activeScreens();
+        let best = screens[0] ?? null;
         let bestDistance = Infinity;
-        for (const screen of Quickshell.screens) {
+        for (const screen of screens) {
             const dx = Math.max(screen.x - x, 0, x - (screen.x + screen.width));
             const dy = Math.max(screen.y - y, 0, y - (screen.y + screen.height));
             const distance = dx * dx + dy * dy;
@@ -136,7 +197,8 @@ Singleton {
     }
 
     function screenNamed(name: string): var {
-        return Quickshell.screens.find(screen => screen.name === name) ?? Quickshell.screens[0] ?? null;
+        const screens = activeScreens();
+        return screens.find(screen => screen.name === name) ?? screens[0] ?? null;
     }
 
     function available(screenName: string): var {
@@ -201,7 +263,7 @@ Singleton {
         const kind = types[type];
         if (!kind || !ready)
             return "";
-        const screenName = props?.screen ?? (Quickshell.screens[0]?.name ?? "");
+        const screenName = props?.screen ?? (activeScreens()[0]?.name ?? "");
         if (screenName === "")
             return "";
         const id = `${type}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -261,7 +323,7 @@ Singleton {
     // Widgets stay on one screen; this moves one to the next screen, keeping its spot if it fits.
     function moveToNextScreen(id: string): void {
         const widget = get(id);
-        const screens = Quickshell.screens;
+        const screens = activeScreens();
         if (!widget || screens.length < 2)
             return;
         const index = screens.findIndex(screen => screen.name === widget.screen);
@@ -311,7 +373,7 @@ Singleton {
     function seed(): void {
         if (loaded)
             return;
-        const screen = Quickshell.screens[0] ?? null;
+        const screen = activeScreens()[0] ?? null;
         const kind = types.clock;
         list = screen ? [{
             id: "clock-default",

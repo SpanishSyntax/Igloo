@@ -20,7 +20,8 @@ Item {
     property bool hideWithWindows: true
 
     readonly property bool isWidgetCanvas: true
-    readonly property var screenObj: Quickshell.screens.find(screen => screen.name === window.screenName) ?? null
+    readonly property bool editing: Widgets.isEditing(window.screenName)
+    readonly property var screenObj: Screens.screens.find(screen => screen.name === window.screenName) ?? Quickshell.screens.find(screen => screen.name === window.screenName) ?? null
     readonly property var monitor: screenObj ? Hypr.monitorFor(screenObj) : null
     readonly property bool covered: monitor?.activeWorkspace?.hasFullscreen ?? false
     readonly property bool occupied: !(monitor?.activeWorkspace?.toplevels?.values.every(t => t.lastIpcObject?.floating) ?? true)
@@ -59,7 +60,7 @@ Item {
         })
     // The card whose quick-edit popover is open (a vacuited card's slot), or null
     property var quickCard: null
-    readonly property bool quickOpen: quickCard !== null && Widgets.editing
+    readonly property bool quickOpen: quickCard !== null && window.editing
 
     property bool dragging: false
     property bool resizing: false
@@ -69,7 +70,12 @@ Item {
     property var registeredItems: []
 
     // Faded out while windows are tiled over the desktop (never while editing)
-    readonly property real reveal: hideWithWindows && occupied && !Widgets.editing ? 0 : 1
+    readonly property real reveal: hideWithWindows && occupied && !window.editing ? 0 : 1
+
+    onEditingChanged: {
+        if (!window.editing)
+            window.quickCard = null;
+    }
 
     function setDragging(active: bool): void {
         dragging = active;
@@ -114,8 +120,7 @@ Item {
     }
 
     property Region fullMask: Region {
-        width: window.width
-        height: window.height
+        item: window
     }
     property Region emptyMask: Region {}
     // One region per visible widget, so the gaps between widgets stay click-through.
@@ -132,7 +137,7 @@ Item {
     property int maskRevision: 0
 
     readonly property Region inputMask: Region {
-        regions: Widgets.editing ? [window.fullMask] : window.reveal < 0.5 ? [window.emptyMask] : window.slotMasks
+        regions: window.editing ? [window.fullMask] : window.reveal < 0.5 ? [window.emptyMask] : window.slotMasks
     }
 
     function refreshMasks(): void {
@@ -161,21 +166,21 @@ Item {
         opacity: 0
     }
 
-    // Clicking the empty desktop while editing leaves edit mode
+    // Clicking the empty desktop while editing leaves edit mode on this screen
     MouseArea {
         anchors.fill: parent
-        enabled: Widgets.editing
+        enabled: window.editing
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: {
             Widgets.closeMenu();
-            Widgets.editing = false;
+            Widgets.setEditing(window.screenName, false);
         }
     }
 
     Loader {
         anchors.fill: parent
         z: 50
-        active: Widgets.editing && (window.dragging || window.resizing)
+        active: window.editing && (window.dragging || window.resizing)
 
         sourceComponent: WidgetGridLines {
             safeLeft: window.safeLeft
@@ -506,9 +511,16 @@ Item {
     }
 
     Connections {
-        function onEditingChanged(): void {
-            if (!Widgets.editing)
-                window.quickCard = null;
+        function onQuickCardRequested(id: string, screenName: string): void {
+            if (screenName !== window.screenName)
+                return;
+            for (let i = 0; i < repeater.count; i++) {
+                const slot = repeater.itemAt(i);
+                if (slot?.modelData === id && slot.vcard) {
+                    window.quickCard = slot;
+                    return;
+                }
+            }
         }
 
         target: Widgets
@@ -648,7 +660,7 @@ Item {
                 }
                 // The quick-edit popover lives on the canvas, which only takes input while editing
                 Widgets.closeMenu();
-                Widgets.editing = true;
+                Widgets.setEditing(window.screenName, true);
                 window.quickCard = window.quickCard === slot ? null : slot;
             }
 
@@ -696,7 +708,7 @@ Item {
 
             // Outside edit mode a right click still opens the widget's settings
             TapHandler {
-                enabled: !Widgets.editing
+                enabled: !window.editing
                 acceptedButtons: Qt.RightButton
                 onTapped: slot.settingsRequested()
             }
