@@ -31,53 +31,38 @@ Item {
 
     property bool animateTitleChange: true
     readonly property int maxSize: {
-        const sections = bar.sections;
-        const barLen = isHorizontal ? bar.width : bar.height;
-        if (!sections || sections.length < 3) {
-            const otherModules = bar.children.filter(c => c.entryId && c.item !== this && c.entryId !== "spacer");
-            const otherSize = otherModules.reduce((acc, curr) => acc + (isHorizontal ? (curr.item.implicitWidth ?? curr.width) : (curr.item.nonAnimHeight ?? curr.height)), 0);
-            // Length - 2 cause repeater counts as a child
-            return Math.max(0, barLen - otherSize - bar.spacing * (bar.children.length - 1) - bar.vPadding * 2);
+        const [startSec, centerSec, endSec] = bar.sections;
+        const mySection = parent?.parent;
+        const innerLen = (isHorizontal ? bar.width : bar.height) - 2 * bar.vPadding;
+
+        const sectionLen = section => section?.count ? (isHorizontal ? section.width : section.height) : 0;
+
+        let available = innerLen;
+        if (mySection === centerSec) {
+            // The center section is bounded symmetrically by the larger outer section.
+            const maxEdge = Math.max(sectionLen(startSec), sectionLen(endSec));
+            if (maxEdge > 0)
+                available -= 2 * (maxEdge + bar.spacing);
+        } else if (mySection === startSec || mySection === endSec) {
+            const centerLen = sectionLen(centerSec);
+
+            if (centerLen > 0) {
+                available = (innerLen - centerLen) / 2 - bar.spacing;
+            } else {
+                const oppositeLen = sectionLen(mySection === startSec ? endSec : startSec);
+                if (oppositeLen > 0)
+                    available -= oppositeLen + bar.spacing;
+            }
         }
 
-        const mySection = parent?.parent;
-        const otherInSection = section => {
-            let size = 0;
-            let count = 0;
-            for (let i = 0; i < section.count; i++) {
-                const w = section.itemAt(i);
-                if (!w || !w.visible || w.entryId === "spacer" || w.item === this)
-                    continue;
-                size += isHorizontal ? (w.item?.implicitWidth ?? w.width) : (w.item?.nonAnimHeight ?? w.height);
-                count++;
-            }
-            return size + bar.spacing * count;
-        };
+        for (let i = 0; i < (mySection?.count ?? 0); i++) {
+            const w = mySection.itemAt(i);
+            if (!w?.visible || w === parent)
+                continue;
 
-        const sectionLen = section => {
-            if (!section || section.count === 0)
-                return 0;
-            return isHorizontal ? section.width : section.height;
-        };
-
-        const startSec = sections[0];
-        const centerSec = sections[1];
-        const endSec = sections[2];
-        const others = mySection ? otherInSection(mySection) : 0;
-
-        let available;
-        if (mySection === centerSec) {
-            // Center section is anchored to the bar midpoint, so it is bounded symmetrically by the taller end section.
-            const maxEdge = Math.max(sectionLen(startSec), sectionLen(endSec));
-            available = barLen - 2 * (maxEdge + bar.vPadding + bar.spacing) - others;
-        } else if (mySection === startSec) {
-            const centerLen = sectionLen(centerSec);
-            available = centerLen > 0 ? (barLen - centerLen) / 2 - bar.vPadding - bar.spacing - others : barLen - sectionLen(endSec) - bar.vPadding * 2 - bar.spacing - others;
-        } else if (mySection === endSec) {
-            const centerLen = sectionLen(centerSec);
-            available = centerLen > 0 ? (barLen - centerLen) / 2 - bar.vPadding - bar.spacing - others : barLen - sectionLen(startSec) - bar.vPadding * 2 - bar.spacing - others;
-        } else {
-            available = barLen - bar.vPadding * 2 - others;
+            available -= bar.spacing;
+            if (w.entryId !== "spacer")
+                available -= isHorizontal ? w.implicitWidth : (w.item?.nonAnimHeight ?? w.height);
         }
 
         return Math.max(0, Math.floor(available));
