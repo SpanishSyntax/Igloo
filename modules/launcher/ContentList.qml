@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Controls
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
@@ -21,7 +22,7 @@ Item {
     required property int rounding
 
     readonly property bool showWallpapers: screenState.launcherMode === "" && search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}wallpaper `)
-    readonly property var wallpaperTabs: Wallpapers.categories.map(category => ({
+    readonly property var wallpaperTabs: WallpaperHooks.categories.map(category => ({
                 id: category,
                 text: category
             }))
@@ -29,9 +30,9 @@ Item {
         if (!showWallpapers || root.wallpaperTabs.length === 0)
             return;
 
-        for (const category of Wallpapers.categories) {
-            const walls = Wallpapers.grouped[category] || [];
-            if (walls.some(w => w.path === Wallpapers.actualCurrent)) {
+        for (const category of WallpaperHooks.categories) {
+            const walls = WallpaperHooks.grouped[category] || [];
+            if (walls.some(w => w.path === Wallpapers.currentCommitted)) {
                 currentWallpaperTab = category;
                 return;
             }
@@ -62,8 +63,8 @@ Item {
             name: "apps"
 
             PropertyChanges {
-                root.implicitWidth: root.Tokens.sizes.launcher.itemWidth
-                root.implicitHeight: Math.min(root.maxHeight, appList.implicitHeight > 0 ? appList.implicitHeight : empty.implicitHeight)
+                root.implicitWidth: root.Tokens.sizes.launcher.itemWidth + (preview.item ? preview.item.implicitWidth + root.Tokens.spacing.medium : 0)
+                root.implicitHeight: Math.min(root.maxHeight, Math.max(appList.implicitHeight > 0 ? appList.implicitHeight : empty.implicitHeight, preview.item?.implicitHeight ?? 0))
                 appList.active: true
             }
 
@@ -108,13 +109,45 @@ Item {
 
         active: false
 
-        anchors.fill: parent
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: Math.min(parent.width, root.Tokens.sizes.launcher.itemWidth)
 
         sourceComponent: AppList {
             objectName: "launcherAppList"
 
             search: root.search
             screenState: root.screenState
+        }
+    }
+
+    // A launcher provider's preview of the selected result
+    Loader {
+        id: preview
+
+        readonly property var result: (appList.item as AppList)?.currentItem?.modelData ?? null
+
+        objectName: "launcherPreview"
+
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+
+        sourceComponent: (appList.item as AppList)?.preview ?? null
+        opacity: result ? 1 : 0
+
+        Behavior on opacity {
+            Anim {
+                type: Anim.DefaultEffects
+            }
+        }
+
+        Binding {
+            target: preview.item
+            property: "result"
+            value: preview.result
+            when: preview.item !== null
         }
     }
 
@@ -203,7 +236,7 @@ Item {
                             StateLayer {
                                 anchors.fill: parent
                                 radius: Tokens.rounding.medium
-                                color: tab.current ? Colours.palette.m3primary : Colours.palette.m3onSurface
+                                color: tab.current ? Colours.palette.primary : Colours.palette.onSurface
                                 onClicked: root.currentWallpaperTab = tab.modelData.id
                             }
                         }
@@ -213,7 +246,7 @@ Item {
 
                             anchors.centerIn: parent
                             text: tab.modelData.text
-                            color: tab.current ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                            color: tab.current ? Colours.palette.primary : Colours.palette.onSurfaceVariant
                             font: Tokens.font.label.large
                         }
                     }
@@ -252,7 +285,7 @@ Item {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     implicitHeight: parent.implicitHeight * 2
-                    color: Colours.palette.m3primary
+                    color: Colours.palette.primary
                     radius: Tokens.rounding.full
                 }
 
@@ -281,7 +314,7 @@ Item {
 
         MaterialIcon {
             text: root.state === "wallpapers" ? "wallpaper_slideshow" : "manage_search"
-            color: Colours.palette.m3onSurfaceVariant
+            color: Colours.palette.onSurfaceVariant
             fontStyle: Tokens.font.icon.extraLarge
 
             anchors.verticalCenter: parent.verticalCenter
@@ -292,13 +325,13 @@ Item {
 
             StyledText {
                 text: root.state === "wallpapers" ? Tr.tr("No wallpapers found") : Tr.tr("No results")
-                color: Colours.palette.m3onSurfaceVariant
+                color: Colours.palette.onSurfaceVariant
                 font: Tokens.font.body.builders.large.weight(Font.Medium).build()
             }
 
             StyledText {
-                text: root.state === "wallpapers" && Wallpapers.list.length === 0 ? Tr.tr("Try putting some wallpapers in %1").arg(Paths.shortenHome(Paths.wallsdir)) : Tr.tr("Try searching for something else")
-                color: Colours.palette.m3onSurfaceVariant
+                text: root.state === "wallpapers" && Wallpapers.model.entries.length === 0 ? Tr.tr("Try putting some wallpapers in %1").arg(Paths.shortenHome(LibConfig.wallpapersDir)) : Tr.tr("Try searching for something else")
+                color: Colours.palette.onSurfaceVariant
                 font: Tokens.font.body.medium
             }
         }

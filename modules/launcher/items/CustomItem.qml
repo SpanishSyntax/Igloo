@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.services
 import qs.modules.launcher.services
@@ -36,7 +37,7 @@ Item {
 
             anchors.verticalCenter: parent.verticalCenter
             text: root.modelData?.icon ?? "chevron_right"
-            color: Colours.palette.m3primary
+            color: Colours.palette.primary
             fontStyle: Tokens.font.icon.builders.large.scale(1.25).build()
         }
 
@@ -61,7 +62,7 @@ Item {
                 visible: Boolean(root.modelData?.subtitle)
                 text: root.modelData?.subtitle ?? ""
                 font: Tokens.font.body.small
-                color: Colours.palette.m3outline
+                color: Colours.palette.outline
 
                 elide: Text.ElideRight
                 anchors.left: parent.left
@@ -79,7 +80,7 @@ Item {
 
             sourceComponent: MaterialIcon {
                 text: root.modelData?.badge ?? ""
-                color: Colours.palette.m3outline
+                color: Colours.palette.outline
                 fontStyle: Tokens.font.icon.medium
             }
         }

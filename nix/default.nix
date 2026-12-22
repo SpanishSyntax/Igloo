@@ -1,5 +1,5 @@
 {
-  rev,
+  rev ? "dirty",
   lib,
   stdenv,
   makeWrapper,
@@ -29,6 +29,7 @@
   ninja,
   pkg-config,
   caelestia-cli,
+  caelestia-lib,
   m3shapes,
   debug ? false,
   withCli ? false,
@@ -38,7 +39,7 @@
 
   qs =
     if quickshell ? withModules
-    then quickshell.withModules [qt6.qtimageformats qt6.qtmultimedia m3shapes]
+    then quickshell.withModules [qt6.qtimageformats qt6.qtmultimedia caelestia-lib m3shapes]
     else quickshell;
 
   runtimeDeps =
@@ -65,31 +66,7 @@
   cmakeBuildType =
     if debug
     then "Debug"
-    else "RelWithDebInfo";
-
-  cmakeVersionFlags = [
-    (lib.cmakeFeature "VERSION" version)
-    (lib.cmakeFeature "GIT_REVISION" rev)
-    (lib.cmakeFeature "DISTRIBUTOR" "nix-flake")
-  ];
-
-  extras = stdenv.mkDerivation {
-    inherit cmakeBuildType;
-    name = "caelestia-extras${lib.optionalString debug "-debug"}";
-    src = lib.fileset.toSource {
-      root = ./..;
-      fileset = lib.fileset.union ./../CMakeLists.txt ./../extras;
-    };
-
-    nativeBuildInputs = [cmake ninja];
-
-    cmakeFlags =
-      [
-        (lib.cmakeFeature "ENABLE_MODULES" "extras")
-        (lib.cmakeFeature "INSTALL_LIBDIR" "${placeholder "out"}/lib")
-      ]
-      ++ cmakeVersionFlags;
-  };
+    else "Release";
 
   plugin = stdenv.mkDerivation {
     inherit cmakeBuildType;
@@ -100,32 +77,41 @@
     };
 
     nativeBuildInputs = [cmake ninja pkg-config];
-    buildInputs = [qt6.qtbase qt6.qtdeclarative qt6.qtmultimedia qt6.qtshadertools libqalculate pipewire aubio libcava fftw lm_sensors];
+    buildInputs = [caelestia-lib qt6.qtbase qt6.qtdeclarative qt6.qtmultimedia qt6.qtshadertools libqalculate pipewire aubio libcava fftw lm_sensors];
 
     dontWrapQtApps = true;
-    cmakeFlags =
-      [
-        (lib.cmakeFeature "ENABLE_MODULES" "plugin")
-        (lib.cmakeFeature "INSTALL_QMLDIR" qt6.qtbase.qtQmlPrefix)
-      ]
-      ++ cmakeVersionFlags;
+    cmakeFlags = [
+      (lib.cmakeFeature "ENABLE_MODULES" "plugin")
+      (lib.cmakeFeature "INSTALL_QMLDIR" qt6.qtbase.qtQmlPrefix)
+    ];
   };
 in
   stdenv.mkDerivation {
     inherit version cmakeBuildType;
     pname = "caelestia-shell${lib.optionalString debug "-debug"}";
-    src = ./..;
+    src = lib.fileset.toSource {
+      root = ./..;
+      fileset = lib.fileset.unions [
+        ./../CMakeLists.txt
+        ./../shell.qml
+        ./../LICENSE
+        ./../assets
+        ./../components
+        ./../daemons
+        ./../modules
+        ./../services
+        ./../utils
+      ];
+    };
 
     nativeBuildInputs = [cmake ninja makeWrapper qt6.wrapQtAppsHook];
-    buildInputs = [qs extras plugin xkeyboard-config qt6.qtbase qt6.qtimageformats qt6.qtmultimedia m3shapes];
+    buildInputs = [qs plugin xkeyboard-config qt6.qtbase qt6.qtimageformats qt6.qtmultimedia caelestia-lib m3shapes];
     propagatedBuildInputs = runtimeDeps;
 
-    cmakeFlags =
-      [
-        (lib.cmakeFeature "ENABLE_MODULES" "shell")
-        (lib.cmakeFeature "INSTALL_QSCONFDIR" "${placeholder "out"}/share/caelestia-shell")
-      ]
-      ++ cmakeVersionFlags;
+    cmakeFlags = [
+      (lib.cmakeFeature "ENABLE_MODULES" "shell")
+      (lib.cmakeFeature "INSTALL_QSCONFDIR" "${placeholder "out"}/share/caelestia-shell")
+    ];
 
     dontStrip = debug;
 
@@ -142,16 +128,15 @@ in
       makeWrapper ${qs}/bin/qs $out/bin/caelestia-shell \
         --prefix PATH : "${lib.makeBinPath runtimeDeps}" \
         --set FONTCONFIG_FILE "${fontconfig}" \
-        --set CAELESTIA_LIB_DIR ${extras}/lib \
         --set CAELESTIA_XKB_RULES_PATH ${xkeyboard-config}/share/xkeyboard-config-2/rules/base.lst \
         --add-flags "-p $out/share/caelestia-shell"
 
-      mkdir -p $out/lib
-      ln -s ${extras}/lib/* $out/lib/
+      mkdir -p $out/share/caelestia
+      ln -s ${plugin}/share/caelestia/components $out/share/caelestia/components
     '';
 
     passthru = {
-      inherit plugin extras;
+      inherit plugin;
     };
 
     meta = {

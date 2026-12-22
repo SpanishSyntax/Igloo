@@ -5,7 +5,8 @@ commands after the launcher's action prefix (`>` by default; type `>` to see the
 
 - **`>clipboard`**: clipboard history from `cliphist`. Enter copies the entry and closes the
   launcher; images are listed as `Image W×H`. **`>clipfav`** lists the same entries as star toggles,
-  and starred clips stay on top of `>clipboard`.
+  and starred clips stay on top of `>clipboard`. The selected image, or the full text of the selected
+  clip, is previewed to the right of the list (shell **2.5.0.r358** or newer).
 - **`>emoji`**: emoji search by name or tag (`fire`, `heart`), sorted by favourites and how often
   you use them. Enter copies the emoji. **`>emojifav`** stars or unstars emoji.
 - **`>keybinds`**: a searchable list of your Hyprland keybinds with readable descriptions. Enter
@@ -16,14 +17,19 @@ The favourites lists keep the launcher open so you can star several entries in a
 
 ## Opening from a shortcut
 
-The shell's `launcher` IPC target opens the launcher straight into these lists:
-`qs -c caelestia ipc call launcher openClipboard` (or `openEmoji`). The MiDnight CLI's
-`caelestia clipboard` and `caelestia emoji -p` make exactly that call; the stock `caelestia-cli`
-opens its own fuzzel picker instead.
+The plugin registers two Hyprland global shortcuts, `caelestia-plugins:clipboard` and
+`caelestia-plugins:emoji`. With the Caelestia dots, bind them in `~/.config/caelestia/hypr-user.lua`:
+
+```lua
+hl.bind("SUPER + H", hl.dsp.global("caelestia-plugins:clipboard"))
+```
+
+Scripts can use the shell's IPC instead: `qs -c caelestia ipc call launcher openClipboard` (or
+`openEmoji`). The stock `caelestia clipboard` command opens its own fuzzel picker, not this list.
 
 ## Requirements
 
-- A plugin-enabled Caelestia Shell build (`caelestia-shell-plugins-git`) **2.5.0.r220** or newer.
+- A plugin-enabled Caelestia Shell build (`caelestia-shell-plugins-git`) **2.5.0.r353** or newer.
 - [`cliphist`](https://github.com/sentriz/cliphist) with a running `wl-paste --watch cliphist store`
   (the shell does not start the watcher), and `wl-clipboard` for `wl-copy`.
 - The `caelestia` CLI for emoji data; without it the packaged `emojis.txt` is used.
@@ -35,7 +41,7 @@ opens its own fuzzel picker instead.
 | --- | --- |
 | `hiddenApps` | Desktop entry ids hidden from the launcher. |
 | `clipboard.action`, `clipboard.favouriteAction` | Command names, default `clipboard` and `clipfav`. |
-| `clipboard.historySize`, `clipboard.showImages` | Entries shown per query; include image entries. |
+| `clipboard.historySize`, `clipboard.showImages`, `clipboard.showPreview` | Entries shown per query; include image entries; show the preview. |
 | `emoji.action`, `emoji.favouriteAction`, `emoji.limit` | Command names (`emoji`, `emojifav`) and entries shown. |
 | `keybinds.action`, `keybinds.limit` | Command name (`keybinds`) and entries shown. |
 

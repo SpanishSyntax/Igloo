@@ -48,22 +48,26 @@ Enable the plugin in `~/.config/caelestia/plugins.json`:
 ### Placing the dock
 
 A plugin bar entry is appended to the **end** section of the bar unless a section already lists its
-id. To get a centred dock, add it to the `center` section in `~/.config/caelestia/shell.json`:
+id. The easiest way to move it is the **Layout** section Taskbar+ adds to Nexus → Panels → Taskbar:
+drag Dock to another part of the bar.
+
+Without Taskbar+, list it in the section you want in `~/.config/caelestia/shell.json`. For a centred
+dock:
 
 ```json
 {
     "bar": {
         "entries": {
-            "center": {
-                "values": [
-                    { "id": "activeWindow", "enabled": true },
-                    { "id": "dock", "enabled": true }
-                ]
-            }
+            "center": [
+                { "id": "dock", "enabled": true }
+            ]
         }
     }
 }
 ```
+
+The list replaces the whole section, so this also removes the active window title, which is there by
+default. To keep both, add `{ "id": "activeWindow", "enabled": true }` before or after the dock.
 
 The id is the entry point name from the manifest (`dock`). Placing it in `start` or `end` also
 works; the dock adapts to the bar edge either way.
@@ -103,7 +107,7 @@ any state with the dock item.
 ## Differences from MiDnight Shell
 
 - The dock is a plugin bar entry rather than a built-in bar component, so it is placed through
-  `bar.entries` and configured in Nexus → Plugins instead of the bar settings.
+  `bar.entries` in `shell.json`; its own settings are in Nexus → Plugins.
 - `bar.dock.monitorCenter` is not ported: the dock sits wherever its bar section is anchored, so a
   centred dock is a matter of putting the entry in the `center` section.
 - The window-info chevron in the hover card is not ported, because the shell's window-info popout

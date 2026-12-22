@@ -10,6 +10,8 @@ import Caelestia
 import Caelestia.Components
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
+import Caelestia.Services
 import qs.components
 import qs.components.controls
 import qs.components.effects
@@ -58,8 +60,9 @@ Item {
         return Tr.tr("Good evening");
     }
 
+    // What the shell's own `lock` IPC handler does; the CLI's shell syntax changed in its C++ rewrite
     function lockScreen(): void {
-        Quickshell.execDetached(["caelestia", "shell", "lock", "lock"]);
+        SessionManager.lockRequested();
     }
 
     function openSettings(): void {
@@ -133,7 +136,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     text: SysInfo.user || Quickshell.env("USER") || "user"
                     font: Tokens.font.title.builders.small.scale(WidgetMetrics.safeFontScale(root.s, 0.92)).weight(Font.Bold).build()
-                    color: Colours.palette.m3onSurface
+                    color: Colours.palette.onSurface
                     elide: Text.ElideRight
                 }
 
@@ -143,7 +146,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     text: SysInfo.uptimeShort || SysInfo.hostname
                     font: Tokens.font.label.builders.small.scale(WidgetMetrics.safeFontScale(root.s, 0.84)).build()
-                    color: Colours.palette.m3primary
+                    color: Colours.palette.primary
                     elide: Text.ElideRight
                 }
             }
@@ -189,7 +192,7 @@ Item {
                     Layout.minimumWidth: 0
                     text: root.greetingText
                     font: Tokens.font.label.builders.small.scale(WidgetMetrics.safeFontScale(root.s, 0.92)).weight(Font.DemiBold).build()
-                    color: Colours.palette.m3primary
+                    color: Colours.palette.primary
                     elide: Text.ElideRight
                 }
 
@@ -198,7 +201,7 @@ Item {
                     Layout.minimumWidth: 0
                     text: SysInfo.user || Quickshell.env("USER") || "user"
                     font: Tokens.font.headline.builders.small.scale(WidgetMetrics.safeFontScale(root.s, 0.92)).weight(Font.Bold).build()
-                    color: Colours.palette.m3onSurface
+                    color: Colours.palette.onSurface
                     elide: Text.ElideRight
                 }
 
@@ -207,7 +210,7 @@ Item {
                     Layout.minimumWidth: 0
                     text: (SysInfo.hostname || "linux") + " · " + (SysInfo.uptimeShort || "--")
                     font: Tokens.font.label.builders.small.scale(WidgetMetrics.safeFontScale(root.s, 0.9)).build()
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
                     elide: Text.ElideRight
                 }
 
@@ -285,7 +288,7 @@ Item {
                         Layout.minimumWidth: 0
                         text: root.greetingText
                         font: Tokens.font.label.builders.medium.scale(WidgetMetrics.safeFontScale(root.s, 0.96)).weight(Font.DemiBold).build()
-                        color: Colours.palette.m3primary
+                        color: Colours.palette.primary
                         elide: Text.ElideRight
                     }
 
@@ -294,7 +297,7 @@ Item {
                         Layout.minimumWidth: 0
                         text: SysInfo.user || Quickshell.env("USER") || "user"
                         font: Tokens.font.headline.builders.medium.scale(WidgetMetrics.safeFontScale(root.s, 0.94)).weight(Font.Bold).build()
-                        color: Colours.palette.m3onSurface
+                        color: Colours.palette.onSurface
                         elide: Text.ElideRight
                     }
 
@@ -303,7 +306,7 @@ Item {
                         Layout.minimumWidth: 0
                         text: SysInfo.osPrettyName || SysInfo.osName || "Linux"
                         font: Tokens.font.label.builders.small.scale(WidgetMetrics.safeFontScale(root.s, 0.92)).build()
-                        color: Colours.palette.m3onSurfaceVariant
+                        color: Colours.palette.onSurfaceVariant
                         elide: Text.ElideRight
                     }
                 }
@@ -353,7 +356,7 @@ Item {
                         MaterialIcon {
                             text: "select_window"
                             fontStyle: Tokens.font.icon.builders.medium.scale(WidgetMetrics.safeFontScale(root.s, 0.96)).build()
-                            color: Colours.palette.m3onSecondaryContainer
+                            color: Colours.palette.onSecondaryContainer
                         }
 
                         ColumnLayout {
@@ -366,7 +369,7 @@ Item {
                                 Layout.minimumWidth: 0
                                 text: (SysInfo.hostname || "linux") + " · " + (SysInfo.wm || "Hyprland")
                                 font: Tokens.font.label.builders.medium.scale(WidgetMetrics.safeFontScale(root.s, 0.94)).weight(Font.DemiBold).build()
-                                color: Colours.palette.m3onSecondaryContainer
+                                color: Colours.palette.onSecondaryContainer
                                 elide: Text.ElideRight
                             }
 
@@ -375,7 +378,7 @@ Item {
                                 Layout.minimumWidth: 0
                                 text: Tr.tr("up %1").arg(SysInfo.uptimeShort || "--")
                                 font: Tokens.font.body.builders.small.scale(WidgetMetrics.safeFontScale(root.s, 0.9)).build()
-                                color: Qt.alpha(Colours.palette.m3onSecondaryContainer, 0.82)
+                                color: Qt.alpha(Colours.palette.onSecondaryContainer, 0.82)
                                 elide: Text.ElideRight
                             }
                         }
@@ -493,7 +496,7 @@ Item {
             visible: !avatarImg.visible
             text: "person"
             fontStyle: Tokens.font.icon.builders.extraLarge.scale(Math.max(0.45, av.avatarSize / 72)).build()
-            color: Colours.palette.m3onPrimaryContainer
+            color: Colours.palette.onPrimaryContainer
         }
 
         // Overlapping OS/Caelestia MaterialShape.Gem badge
@@ -520,8 +523,8 @@ Item {
                 Logo {
                     implicitWidth: Math.max(6, Math.round(av.avatarSize * 0.22))
                     implicitHeight: Math.max(6, Math.round(av.avatarSize * 0.22))
-                    topColour: Colours.palette.m3primary
-                    bottomColour: Colours.palette.m3onPrimaryContainer
+                    topColour: Colours.palette.primary
+                    bottomColour: Colours.palette.onPrimaryContainer
                 }
             }
 
@@ -531,7 +534,7 @@ Item {
                 ColouredIcon {
                     source: SysInfo.osLogo
                     implicitSize: Math.max(6, Math.round(av.avatarSize * 0.21))
-                    colour: Colours.palette.m3onPrimaryContainer
+                    colour: Colours.palette.onPrimaryContainer
                 }
             }
         }
@@ -555,7 +558,7 @@ Item {
                 anchors.centerIn: parent
                 text: "verified_user"
                 fontStyle: Tokens.font.icon.builders.small.scale(Math.max(0.55, av.avatarSize / 88)).build()
-                color: Colours.palette.m3onTertiaryContainer
+                color: Colours.palette.onTertiaryContainer
             }
         }
     }

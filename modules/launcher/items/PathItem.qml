@@ -1,5 +1,6 @@
 import QtQuick
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.services
 import qs.modules.launcher.services
@@ -35,7 +36,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: root.modelData?.icon ?? "folder"
             fill: root.modelData?.isDir ? 1 : 0
-            color: root.modelData?.isZoxide ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+            color: root.modelData?.isZoxide ? Colours.palette.primary : Colours.palette.onSurfaceVariant
             fontStyle: Tokens.font.icon.builders.large.scale(1.25).build()
         }
 
@@ -59,7 +60,7 @@ Item {
             StyledText {
                 text: root.modelData?.isDir ? (root.modelData?.displayPath ?? "") : (root.modelData?.parentDisplay ?? "")
                 font: Tokens.font.body.small
-                color: Colours.palette.m3outline
+                color: Colours.palette.outline
 
                 elide: Text.ElideRight
                 anchors.left: parent.left
@@ -77,7 +78,7 @@ Item {
 
             sourceComponent: MaterialIcon {
                 text: "history"
-                color: Colours.palette.m3outline
+                color: Colours.palette.outline
                 fontStyle: Tokens.font.icon.medium
             }
         }
