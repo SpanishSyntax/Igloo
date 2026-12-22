@@ -4,6 +4,11 @@
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
 
+    quickshell = {
+      url = "git+https://git.outfoxxed.me/outfoxxed/quickshell";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     caelestia-cli = {
       url = "github:caelestia-dots/cli";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -41,7 +46,7 @@
       caelestia-shell = pkgs.callPackage ./nix {
         rev = self.rev or self.dirtyRev or "dirty";
         stdenv = pkgs.clangStdenv;
-        quickshell = pkgs.quickshell;
+        quickshell = inputs.quickshell.packages.${system}.default;
         caelestia-cli = inputs.caelestia-cli.packages.${system}.default;
         caelestia-lib = inputs.caelestia-lib.packages.${system}.default;
         m3shapes = inputs.m3shapes.packages.${system}.default;
