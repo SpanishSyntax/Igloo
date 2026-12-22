@@ -83,6 +83,9 @@
     cmakeFlags = [
       (lib.cmakeFeature "ENABLE_MODULES" "plugin")
       (lib.cmakeFeature "INSTALL_QMLDIR" qt6.qtbase.qtQmlPrefix)
+      (lib.cmakeFeature "VERSION" version)
+      (lib.cmakeFeature "GIT_REVISION" "cached")
+      (lib.cmakeFeature "DISTRIBUTOR" "nix-flake")
     ];
   };
 in
@@ -131,8 +134,11 @@ in
         --set CAELESTIA_XKB_RULES_PATH ${xkeyboard-config}/share/xkeyboard-config-2/rules/base.lst \
         --add-flags "-p $out/share/caelestia-shell"
 
-      mkdir -p $out/share/caelestia
-      ln -s ${plugin}/share/caelestia/components $out/share/caelestia/components
+      mkdir -p $out/share/caelestia/components
+      for ini in ${plugin}/share/caelestia/components/*.ini; do
+        substitute "$ini" "$out/share/caelestia/components/$(basename "$ini")" \
+          --replace-fail "GitRevision=cached" "GitRevision=${rev}"
+      done
     '';
 
     passthru = {
